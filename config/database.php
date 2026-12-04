@@ -96,6 +96,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            // Sama dengan zona aplikasi: Eloquent menulis waktu tanpa offset, jadi sesi harus WIB.
+            'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 

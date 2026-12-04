@@ -48,6 +48,24 @@ final class Format
         return self::HARI[$t->dayOfWeek].' '.self::tanggal($t);
     }
 
+    /** Waktu singkat untuk daftar: "08.04" hari ini, "Kemarin 08.02", lalu "2 Des 10.12". */
+    public static function waktuRelatif(CarbonInterface|string|null $waktu): string
+    {
+        if ($waktu === null || $waktu === '') {
+            return '-';
+        }
+        $t = ($waktu instanceof CarbonInterface ? Carbon::instance($waktu) : Carbon::parse($waktu))->setTimezone('Asia/Jakarta');
+        $hari = Carbon::today('Asia/Jakarta');
+        $jam = $t->format('H.i');
+
+        return match (true) {
+            $t->isSameDay($hari) => $jam,
+            $t->isSameDay($hari->copy()->subDay()) => 'Kemarin '.$jam,
+            $t->year === $hari->year => $t->day.' '.self::BULAN_PENDEK[$t->month].' '.$jam,
+            default => self::tanggal($t).' '.$jam,
+        };
+    }
+
     public static function waktu(CarbonInterface|string|null $waktu): string
     {
         if ($waktu === null || $waktu === '') {
