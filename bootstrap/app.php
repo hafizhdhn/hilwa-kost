@@ -1,9 +1,11 @@
 <?php
 
 use App\Exceptions\KonflikException;
+use App\Http\Middleware\AlihkanPemilik;
 use App\Http\Middleware\HeaderKeamanan;
 use App\Http\Middleware\PastikanPeran;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->append(HeaderKeamanan::class);
         $middleware->alias(['peran' => PastikanPeran::class]);
+        // Pemilik yang membuka /pengurus dialihkan ke Mode Pemilik sebelum pemeriksaan akses panel (yang akan 403).
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, AlihkanPemilik::class);
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->isPemilik() ? '/pemilik' : '/pengurus');
         $middleware->validateCsrfTokens(except: ['api/cron/*']);
