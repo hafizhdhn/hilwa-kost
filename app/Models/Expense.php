@@ -50,6 +50,12 @@ class Expense extends Model
         return $this->morphMany(Attachment::class, 'attachable');
     }
 
+    /** Pengembalian deposit dicatat otomatis saat penghuni keluar, jadi tidak diubah langsung. */
+    public function bisaDiubah(): bool
+    {
+        return $this->category?->kunci_sistem === null;
+    }
+
     public function labelProperti(): string
     {
         return $this->property?->nama ?? 'Umum';
