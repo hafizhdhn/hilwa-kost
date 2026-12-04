@@ -1,0 +1,79 @@
+# Menjalankan migrasi (dan seeder bila dipilih) ke database produksi (Neon).
+# Dijalankan manual dari tab Actions. Butuh secrets repo: DB_URL, APP_KEY, BLIND_INDEX_KEY,
+# untuk seeder: SEED_PENGURUS_EMAIL, SEED_PENGURUS_PASSWORD, SEED_PEMILIK_EMAIL, SEED_PEMILIK_PASSWORD;
+# untuk data demo (foto bukti disimpan ke R2, sama dengan aplikasi): R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_ENDPOINT.
+name: Migrasi database
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Isi data setelah migrasi'
+        type: choice
+        default: tidak
+        options:
+          - tidak
+          - data-awal
+          - data-awal-dan-demo
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrasi-produksi
+  cancel-in-progress: false
+
+jobs:
+  migrasi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      APP_TIMEZONE: Asia/Jakarta
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_URL: ${{ secrets.DB_URL }}
+      DB_SSLMODE: require
+      APP_KEY: ${{ secrets.APP_KEY }}
+      BLIND_INDEX_KEY: ${{ secrets.BLIND_INDEX_KEY }}
+      FILE_VAULT_DRIVER: r2
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      SEED_PENGURUS_EMAIL: ${{ secrets.SEED_PENGURUS_EMAIL }}
+      SEED_PENGURUS_PASSWORD: ${{ secrets.SEED_PENGURUS_PASSWORD }}
+      SEED_PEMILIK_EMAIL: ${{ secrets.SEED_PEMILIK_EMAIL }}
+      SEED_PEMILIK_PASSWORD: ${{ secrets.SEED_PEMILIK_PASSWORD }}
+      HILWA_DEMO: ${{ inputs.seed == 'data-awal-dan-demo' && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, gd, intl, zip, bcmath, exif
+          coverage: none
+      - name: Periksa secrets
+        run: |
+          for v in DB_URL APP_KEY BLIND_INDEX_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v belum diisi di Settings > Secrets and variables > Actions"; exit 1; fi
+          done
+          if [ "${{ inputs.seed }}" != "tidak" ]; then
+            for v in SEED_PENGURUS_EMAIL SEED_PENGURUS_PASSWORD SEED_PEMILIK_EMAIL SEED_PEMILIK_PASSWORD; do
+              if [ -z "${!v}" ]; then echo "::error::Secret $v wajib diisi sebelum seeder dijalankan"; exit 1; fi
+            done
+          fi
+          if [ "${{ inputs.seed }}" = "data-awal-dan-demo" ]; then
+            for v in R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_ENDPOINT; do
+              if [ -z "${!v}" ]; then echo "::error::Secret $v wajib diisi untuk data demo (foto bukti ke R2)"; exit 1; fi
+            done
+          fi
+      - run: composer install --no-dev --no-interaction --prefer-dist --no-progress
+      - name: Migrasi
+        run: php artisan migrate --force --no-interaction
+      - name: Seeder
+        if: inputs.seed != 'tidak'
+        run: php artisan db:seed --force --no-interaction
