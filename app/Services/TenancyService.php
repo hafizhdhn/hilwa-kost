@@ -357,7 +357,7 @@ final class TenancyService
                     ]);
                     foreach ($buktiDiproses as $b) {
                         Attachment::query()->create([
-                            'attachable_type' => Expense::class,
+                            'attachable_type' => (new Expense)->getMorphClass(),
                             'attachable_id' => $expense->id,
                             'path' => $this->vault->simpan($b['isi'], 'bukti'),
                             'nama_asli' => $b['nama'],

@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use Filament\Actions\Action;
+use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
@@ -87,6 +89,20 @@ class PengingatHarian extends Notification
         }
 
         return $mail->action('Buka daftar tagihan', url($this->urlUtama($notifiable)))->salutation('Hilwa Kost');
+    }
+
+    /** @return array<string, mixed> */
+    public function toDatabase(object $notifiable): array
+    {
+        $data = $this->toArray($notifiable);
+
+        return FilamentNotification::make()
+            ->title($data['judul'])
+            ->body(str_replace("\n", '; ', $data['isi']))
+            ->icon('heroicon-o-bell-alert')
+            ->iconColor('warning')
+            ->actions([Action::make('buka')->label('Lihat tagihan')->url($data['url'])->markAsRead()])
+            ->getDatabaseMessage() + $data;
     }
 
     /** @return array<string, mixed> */

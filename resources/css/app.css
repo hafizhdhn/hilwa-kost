@@ -1,9 +1,85 @@
+@import './fonts.css';
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-serif: 'Playfair Display', ui-serif, Georgia, serif;
+    --color-teal-950: #021E1F;
+    --color-teal-900: #06292A;
+    --color-teal-800: #0C3A3A;
+    --color-teal-700: #155050;
+    --color-emas-700: #735730;
+    --color-emas-600: #8A6A3A;
+    --color-emas-500: #A98552;
+    --color-emas-300: #D3B587;
+    --color-emas-100: #F3EADB;
+    --color-krem: #F6F3EE;
+    --color-garis: #E9E3D8;
+    --color-teks: #232828;
+    --color-judul: #141A1A;
+    --color-redup: #6F6A62;
+    --color-hijau: #1F5E33;
+    --color-hijau-muda: #E7F2EA;
+    --color-kuning: #8F4508;
+    --color-kuning-muda: #FBEEDD;
+    --color-merah: #C9302C;
+    --color-merah-muda: #FBE9E8;
+}
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; }
+    body { @apply bg-krem text-teks font-sans antialiased; }
+    h1, h2, h3 { @apply text-judul; }
+    :focus-visible { outline: 3px solid var(--color-emas-500); outline-offset: 2px; }
+    [x-cloak] { display: none !important; }
+}
+
+@utility tombol {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed; min-height: 3rem; padding-inline: 1.5rem;
+}
+
+@utility tombol-utama {
+    @apply tombol bg-emas-600 text-white hover:bg-emas-700;
+}
+
+@utility tombol-garis {
+    @apply tombol border border-garis bg-white text-judul hover:bg-krem;
+}
+
+@utility tombol-wa {
+    @apply tombol bg-[#1F7A45] text-white hover:bg-[#17603A];
+}
+
+@utility isian {
+    @apply block w-full rounded-xl border border-[#D6CFC3] bg-white px-4 text-base text-judul placeholder:text-[#8B857B] focus:border-emas-600 focus:outline-none focus:ring-2 focus:ring-emas-300; min-height: 3rem;
+}
+
+@utility label {
+    @apply mb-2 block text-sm font-semibold text-judul;
+}
+
+@utility kartu {
+    @apply rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5;
+}
+
+@utility lencana {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold;
+}
+
+@utility lencana-hijau {
+    @apply lencana bg-hijau-muda text-hijau;
+}
+
+@utility lencana-kuning {
+    @apply lencana bg-kuning-muda text-kuning;
+}
+
+@utility lencana-merah {
+    @apply lencana bg-merah-muda text-merah;
+}
+
+@utility lencana-abu {
+    @apply lencana bg-garis text-redup;
 }

@@ -113,6 +113,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         $this->save();
     }
 
+    public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
+    {
+        $this->notify(new \App\Notifications\AturUlangSandi($token));
+    }
+
     public function exportTemplates()
     {
         return $this->hasMany(ExportTemplate::class);

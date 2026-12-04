@@ -13,6 +13,10 @@ use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use App\Policies\BasisPolicy;
+use App\Policies\BillPolicy;
+use App\Policies\TanpaHapusPolicy;
+use App\Policies\TenantPolicy;
 use App\Services\Audit;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -29,7 +33,18 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(\Filament\Auth\Http\Responses\Contracts\LogoutResponse::class, \App\Http\Responses\KeluarResponse::class);
+
+        // PHP di bawah 8.4 belum punya Dom\HTMLDocument; pakai parser DOMDocument agar sanitasi HTML tetap jalan.
+        if (! class_exists(\Dom\HTMLDocument::class)) {
+            $this->app->booted(fn () => $this->app->scoped(
+                \Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface::class,
+                fn () => new \Symfony\Component\HtmlSanitizer\HtmlSanitizer(
+                    $this->app->make(\Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig::class),
+                    new \App\Support\ParserHtmlLama,
+                ),
+            ));
+        }
     }
 
     public function boot(): void
@@ -39,6 +54,9 @@ class AppServiceProvider extends ServiceProvider
 
         Relation::enforceMorphMap([
             'user' => User::class,
+            'occupancy' => \App\Models\Occupancy::class,
+            'tenant_document' => \App\Models\TenantDocument::class,
+            'reminder_log' => \App\Models\ReminderLog::class,
             'property' => Property::class,
             'unit' => Unit::class,
             'tenant' => Tenant::class,
@@ -73,6 +91,17 @@ class AppServiceProvider extends ServiceProvider
 
             return null;
         });
+
+        // Policy per model. Data yang tidak boleh dihapus memakai TanpaHapusPolicy.
+        foreach ([Property::class, Unit::class, Income::class, Expense::class, Category::class, DocumentType::class, \App\Models\ExportTemplate::class] as $model) {
+            Gate::policy($model, BasisPolicy::class);
+        }
+        foreach ([User::class, Payment::class, Lease::class, \App\Models\Occupancy::class, \App\Models\ReminderLog::class, \App\Models\ExportLog::class, \App\Models\TenantDocument::class, \Spatie\Activitylog\Models\Activity::class] as $model) {
+            Gate::policy($model, TanpaHapusPolicy::class);
+        }
+        Gate::policy(Tenant::class, TenantPolicy::class);
+        Gate::policy(Bill::class, BillPolicy::class);
+        Gate::define('unduhLaporanJadi', fn (User $user) => $user->aktif);
 
         // SEC-04: rate limit unggah dan export.
         RateLimiter::for('export', fn (Request $r) => Limit::perMinute(10)->by($r->user()?->id ?: $r->ip()));

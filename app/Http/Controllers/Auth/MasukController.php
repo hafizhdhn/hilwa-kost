@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Notifications\PemberitahuanSistem;
+use App\Services\Audit;
+use App\Support\PerangkatTepercaya;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/** U01 Masuk (FR-01, FR-03, SEC-05). */
+class MasukController extends Controller
+{
+    public const PESAN_GAGAL = 'Email atau kata sandi salah.';
+
+    public function create(): View
+    {
+        return view('auth.masuk');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:190'],
+            'password' => ['required', 'string', 'max:200'],
+            'ingat' => ['nullable', 'boolean'],
+        ], [], ['email' => 'email', 'password' => 'kata sandi']);
+
+        $kunci = self::kunciLimiter('masuk', $data['email'], $request->ip());
+        $maks = (int) config('hilwa.maks_gagal_login', 5);
+        $detik = (int) config('hilwa.kunci_login_menit', 15) * 60;
+
+        if (RateLimiter::tooManyAttempts($kunci, $maks)) {
+            throw ValidationException::withMessages(['email' => self::pesanTerkunci(RateLimiter::availableIn($kunci))]);
+        }
+
+        $user = User::query()->whereRaw('lower(email) = ?', [Str::lower($data['email'])])->first();
+
+        // Hash tetap dihitung walau email tidak ada, supaya waktu respons tidak membocorkan email terdaftar.
+        $cocok = Hash::check($data['password'], $user?->password ?? '$2y$12$abcdefghijklmnopqrstuuQ0r1A2b3C4d5E6f7G8h9I0j1K2l3M4m');
+
+        if (! $user || ! $cocok || ! $user->aktif) {
+            RateLimiter::hit($kunci, $detik);
+            if (RateLimiter::tooManyAttempts($kunci, $maks)) {
+                $this->beritahuTerkunci($data['email'], $request);
+
+                throw ValidationException::withMessages(['email' => self::pesanTerkunci($detik)]);
+            }
+
+            throw ValidationException::withMessages(['email' => self::PESAN_GAGAL]);
+        }
+
+        RateLimiter::clear($kunci);
+        $ingat = $request->boolean('ingat');
+
+        if ($user->isPengurus() && filled($user->getAppAuthenticationSecret()) && ! PerangkatTepercaya::berlaku($request, $user)) {
+            $request->session()->put('login.id', $user->id);
+            $request->session()->put('login.ingat', $ingat);
+            $request->session()->put('login.sampai', now()->addMinutes(10)->getTimestamp());
+
+            return redirect()->route('login.2fa');
+        }
+
+        return self::selesaikan($request, $user, $ingat);
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        if ($user = $request->user()) {
+            Audit::catat('keamanan', 'Keluar', $user, [], $user);
+        }
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/login');
+    }
+
+    public static function selesaikan(Request $request, User $user, bool $ingat): RedirectResponse
+    {
+        Auth::guard('web')->login($user, $ingat);
+        $request->session()->regenerate();
+        $request->session()->forget(['login.id', 'login.ingat', 'login.sampai']);
+        $user->forceFill(['login_terakhir_at' => now()])->saveQuietly();
+        Audit::catat('keamanan', 'Masuk', $user, ['ingat' => $ingat], $user);
+
+        return redirect()->intended(self::beranda($user));
+    }
+
+    public static function beranda(User $user): string
+    {
+        return $user->isPemilik() ? '/pemilik' : '/pengurus';
+    }
+
+    public static function kunciLimiter(string $jenis, string $identitas, ?string $ip): string
+    {
+        return $jenis.':'.sha1(Str::lower($identitas).'|'.$ip);
+    }
+
+    public static function pesanTerkunci(int $detik): string
+    {
+        $menit = max(1, (int) ceil($detik / 60));
+
+        return "Terlalu banyak percobaan, coba lagi dalam {$menit} menit.";
+    }
+
+    private function beritahuTerkunci(string $email, Request $request): void
+    {
+        $samar = preg_replace('/(?<=.).(?=[^@]*@)/u', '*', $email) ?? $email;
+        Audit::catat('keamanan', 'Login terkunci', null, ['email' => $samar, 'ip' => $request->ip()]);
+        $pengurus = User::query()->aktif()->where('peran', User::PENGURUS)->get();
+        Notification::send($pengurus, new PemberitahuanSistem(
+            'Login terkunci 15 menit',
+            "Ada {$this->maks()} kali gagal masuk untuk akun {$samar}. Bila bukan kamu, segera ganti kata sandi.",
+            '/pengurus/audit',
+            'keamanan'
+        ));
+    }
+
+    private function maks(): int
+    {
+        return (int) config('hilwa.maks_gagal_login', 5);
+    }
+}

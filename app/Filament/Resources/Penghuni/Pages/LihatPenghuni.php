@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Filament\Resources\Penghuni\Pages;
+
+use App\Filament\Resources\Penghuni\PenghuniResource;
+use App\Filament\Support\Unggah;
+use App\Models\Bill;
+use App\Models\DocumentAccessLog;
+use App\Models\DocumentType;
+use App\Models\Payment;
+use App\Models\ReminderLog;
+use App\Models\Tenant;
+use App\Models\TenantDocument;
+use App\Services\Audit;
+use App\Services\TenancyService;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
+
+/** P07 Detail penghuni: profil, dokumen, riwayat hunian, tagihan dan pembayaran (FR-12 sampai FR-16). */
+class LihatPenghuni extends ViewRecord
+{
+    protected static string $resource = PenghuniResource::class;
+
+    protected string $view = 'filament.halaman.lihat-penghuni';
+
+    /** NIK dan No. KK hanya terlihat utuh setelah tombol Tampilkan (tercatat di log akses). */
+    public bool $nikTerlihat = false;
+
+    public function getTitle(): string|Htmlable
+    {
+        return $this->record->nama;
+    }
+
+    public function getSubheading(): ?string
+    {
+        return $this->record->kode;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        /** @var Tenant $t */
+        $t = $this->record;
+        $tagihan = $this->tagihanTertua();
+
+        return [
+            Action::make('bayar')->label('Catat pembayaran')->icon(Heroicon::OutlinedBanknotes)
+                ->url($tagihan ? '/pengurus/tagihan?bayar='.$tagihan->kode : null)->visible((bool) $tagihan),
+            EditAction::make()->label('Ubah')->outlined()->color('gray'),
+            ActionGroup::make([
+                PenghuniResource::aksiPindah()->record($t),
+                $this->aksiGantiPj(),
+                Action::make('ekspor')->label('Ekspor data (ZIP)')->icon(Heroicon::OutlinedArrowDownTray)
+                    ->url(route('penghuni.ekspor', $t))->authorize('update'),
+                PenghuniResource::aksiKeluar()->record($t),
+            ])->label('Lainnya')->icon(Heroicon::OutlinedEllipsisVertical)->button()->outlined()->color('gray'),
+        ];
+    }
+
+    private function tagihanTertua(): ?Bill
+    {
+        $lease = $this->record->activeOccupancy?->lease;
+
+        return $lease?->bills()->whereIn('status', Bill::BELUM_LUNAS)->reorder()->orderBy('jatuh_tempo')->first();
+    }
+
+    private function aksiGantiPj(): Action
+    {
+        return Action::make('gantiPj')->label('Ganti penanggung jawab')->icon(Heroicon::OutlinedCheckBadge)
+            ->authorize('update')
+            ->visible(fn () => count(PenghuniResource::opsiTeman($this->record)) > 0)
+            ->modalHeading('Ganti penanggung jawab sewa')
+            ->modalDescription('Penanggung jawab menerima tagihan dan pengingat untuk kamar ini.')
+            ->schema(fn () => [
+                Select::make('penanggung_jawab_id')->label('Penanggung jawab baru')->required()->native(false)
+                    ->options(fn () => [$this->record->id => $this->record->nama] + PenghuniResource::opsiTeman($this->record))
+                    ->default($this->record->activeOccupancy?->lease?->penanggung_jawab_id),
+            ])
+            ->action(function (array $data) {
+                $lease = $this->record->activeOccupancy?->lease;
+                abort_unless($lease, 404);
+                app(TenancyService::class)->gantiPenanggungJawab($lease, Tenant::findOrFail($data['penanggung_jawab_id']), auth()->user());
+                Notification::make()->title('Penanggung jawab diganti')->success()->send();
+            });
+    }
+
+    /** FR-14: NIK tampil utuh hanya atas permintaan, dan setiap permintaan dicatat. */
+    public function tampilkanNikAction(): Action
+    {
+        return Action::make('tampilkanNik')->label('Tampilkan')->link()->icon(Heroicon::OutlinedEye)->size('sm')
+            ->authorize('viewDokumen')
+            ->requiresConfirmation()
+            ->modalHeading('Tampilkan NIK dan No. KK?')
+            ->modalDescription('Tindakan ini dicatat di log akses dokumen penghuni.')
+            ->modalSubmitActionLabel('Tampilkan')
+            ->action(function () {
+                DocumentAccessLog::query()->create([
+                    'tenant_id' => $this->record->id,
+                    'user_id' => auth()->id(),
+                    'aksi' => 'tampil_nik',
+                    'ip' => request()->ip(),
+                    'perangkat' => mb_substr((string) request()->userAgent(), 0, 250),
+                ]);
+                $this->nikTerlihat = true;
+            });
+    }
+
+    public function sembunyikanNik(): void
+    {
+        $this->nikTerlihat = false;
+    }
+
+    /** Unggah dokumen baru: versi lama tetap tersimpan (BR-23). */
+    public function unggahDokumenAction(): Action
+    {
+        return $this->aksiDokumen(Action::make('unggahDokumen')->label('Unggah dokumen')->modalHeading('Unggah dokumen'));
+    }
+
+    /** Ganti dokumen satu jenis; argumen jenis berisi id jenis dokumen. */
+    public function gantiDokumenAction(): Action
+    {
+        return $this->aksiDokumen(Action::make('gantiDokumen')->label('Ganti')->link()->size('sm')->modalHeading('Ganti dokumen'));
+    }
+
+    private function aksiDokumen(Action $aksi): Action
+    {
+        return $aksi->icon(Heroicon::OutlinedArrowUpTray)
+            ->authorize('update')
+            ->modalDescription('Versi lama tetap tersimpan di riwayat dokumen.')
+            ->modalSubmitActionLabel('Simpan')
+            ->schema(fn (array $arguments) => [
+                Select::make('document_type_id')->label('Jenis dokumen')->required()->native(false)
+                    ->options(DocumentType::query()->where('aktif', true)->orderBy('urutan')->pluck('nama', 'id')->all())
+                    ->default($arguments['jenis'] ?? null),
+                Unggah::field('berkas', 'Berkas')->required(),
+            ])
+            ->action(function (array $data) {
+                $berkas = Unggah::proses($data['berkas'] ?? null)[0] ?? null;
+                if (! $berkas) {
+                    Notification::make()->title('Pilih berkas terlebih dahulu')->danger()->send();
+
+                    return;
+                }
+                app(TenancyService::class)->simpanDokumen($this->record, (int) $data['document_type_id'], $berkas, auth()->user());
+                Notification::make()->title('Dokumen tersimpan')->success()->send();
+            });
+    }
+
+    public function arsipkanDokumenAction(): Action
+    {
+        return Action::make('arsipkanDokumen')->label('Arsipkan')->color('danger')->link()->size('sm')
+            ->authorize('update')
+            ->requiresConfirmation()
+            ->modalHeading('Arsipkan dokumen?')
+            ->modalDescription('Dokumen tidak lagi tampil sebagai dokumen aktif, tetapi tetap tersimpan dan bisa dilihat di riwayat.')
+            ->modalSubmitActionLabel('Arsipkan')
+            ->action(function (array $arguments) {
+                $doc = TenantDocument::query()->where('tenant_id', $this->record->id)->where('status', 'aktif')->findOrFail($arguments['id'] ?? 0);
+                $doc->update(['status' => 'diarsip']);
+                Audit::catat('dokumen', 'Dokumen diarsipkan', $this->record, ['jenis' => $doc->type?->nama, 'versi' => $doc->versi], auth()->user());
+                Notification::make()->title('Dokumen diarsipkan')->success()->send();
+            });
+    }
+
+    protected function getViewData(): array
+    {
+        /** @var Tenant $t */
+        $t = $this->record->load(['activeOccupancy.unit.property', 'activeOccupancy.lease.penanggungJawab']);
+        $occ = $t->activeOccupancy;
+        $leaseIds = $t->occupancies()->reorder()->pluck('lease_id')->filter()->unique()->values();
+        $bills = Bill::query()->with(['lease.unit.property'])->whereIn('lease_id', $leaseIds)
+            ->where('status', '!=', 'dibatalkan')->orderByDesc('jatuh_tempo')->orderByDesc('cicilan_ke')->limit(36)->get();
+        $dokumen = $t->documents()->with(['type', 'uploader'])->where('status', '!=', 'dihapus')->orderBy('document_type_id')->orderByDesc('versi')->get();
+
+        return [
+            't' => $t,
+            'occ' => $occ,
+            'lease' => $occ?->lease,
+            'jenis' => DocumentType::query()->where('aktif', true)->orderBy('urutan')->get(),
+            'dokumenAktif' => $dokumen->where('status', 'aktif')->keyBy('document_type_id'),
+            'dokumenLama' => $dokumen->where('status', '!=', 'aktif')->values(),
+            'logAkses' => $t->accessLogs()->with(['user', 'document.type'])->limit(15)->get(),
+            'riwayat' => $t->occupancies()->with('unit.property')->get(),
+            'tagihan' => $bills,
+            'pembayaran' => Payment::query()->with(['bill', 'attachments'])->whereIn('bill_id', Bill::query()->whereIn('lease_id', $leaseIds)->select('id'))
+                ->orderByDesc('tanggal')->orderByDesc('id')->limit(30)->get(),
+            'pengingat' => ReminderLog::query()->with(['bill', 'user'])->whereIn('bill_id', $bills->pluck('id'))->latest('id')->limit(15)->get(),
+        ];
+    }
+}

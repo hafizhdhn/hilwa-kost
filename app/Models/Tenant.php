@@ -112,6 +112,18 @@ class Tenant extends Model
         return $q->where(fn ($w) => $w->where('nama', 'ilike', '%'.$kata.'%')->orWhere('kode', 'ilike', '%'.$kata.'%'));
     }
 
+    /** Kontak darurat dalam satu baris, mis. "Ibu Sari (Orang tua) 0813xxxx". */
+    public function labelKontakDarurat(): string
+    {
+        $k = (array) ($this->kontak_darurat ?? []);
+        if (! array_filter($k)) {
+            return '-';
+        }
+        $teks = trim(($k['nama'] ?? '').(! empty($k['hubungan']) ? ' ('.$k['hubungan'].')' : ''));
+
+        return trim($teks.' '.(! empty($k['no_hp']) ? \App\Support\Format::hpLokal(\App\Support\NomorWa::normalisasi($k['no_hp'])) : ''));
+    }
+
     public function isAktif(): bool
     {
         return $this->activeOccupancy()->exists();

@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // FR-03: cookie "ingat saya" berlaku 30 hari (menit).
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

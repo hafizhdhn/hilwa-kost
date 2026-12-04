@@ -1,0 +1,30 @@
+@extends('layouts.pemilik')
+@section('judul', 'Tagihan')
+@section('isi')
+<h1 class="font-serif text-3xl font-semibold">Tagihan</h1>
+<p class="mt-1 text-redup">Tombol WhatsApp dan Telepon tidak mengubah data tagihan.</p>
+
+<h2 class="mt-8 mb-4 flex items-center gap-3 text-xl font-bold text-merah">
+    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+    Belum bayar ({{ $terlambat->count() }})
+</h2>
+<div class="space-y-4">
+    @forelse ($terlambat as $b)
+        @include('pemilik._tagihan-kartu', ['b' => $b])
+    @empty
+        <p class="kartu text-lg text-hijau">Tidak ada yang telat bayar.</p>
+    @endforelse
+</div>
+
+<h2 class="mt-10 mb-4 flex items-center gap-3 text-xl font-bold text-kuning">
+    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+    Akan jatuh tempo ({{ $segera->count() }})
+</h2>
+<div class="space-y-4">
+    @forelse ($segera as $b)
+        @include('pemilik._tagihan-kartu', ['b' => $b])
+    @empty
+        <p class="kartu text-redup">Tidak ada tagihan dalam 35 hari ke depan.</p>
+    @endforelse
+</div>
+@endsection

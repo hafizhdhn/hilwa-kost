@@ -110,7 +110,7 @@ final class PaymentService
                 ]);
                 foreach ($paths as $p) {
                     Attachment::query()->create([
-                        'attachable_type' => Payment::class,
+                        'attachable_type' => (new Payment)->getMorphClass(),
                         'attachable_id' => $payment->id,
                         'path' => $p['path'],
                         'nama_asli' => $p['b']['nama'],
