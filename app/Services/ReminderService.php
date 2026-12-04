@@ -147,7 +147,7 @@ final class ReminderService
             Notification::send($pengurus, new PemberitahuanSistem(
                 'Pengingat gagal dikirim',
                 count($gagalTotal).' pengiriman gagal: '.implode(', ', array_slice($gagalTotal, 0, 5)),
-                '/pengurus/pengingat?status=gagal',
+                '/pengurus/pengingat?filters[status][value]=gagal',
                 'gagal'
             ));
         }
