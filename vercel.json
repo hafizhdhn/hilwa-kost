@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "app": {
+      "root": ".",
+      "entrypoint": "Dockerfile",
+      "runtime": "container"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": { "service": "app" } }
+  ],
+  "crons": [
+    { "path": "/api/cron/tagihan", "schedule": "5 17 * * *" },
+    { "path": "/api/cron/pengingat", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/pembersihan", "schedule": "0 19 * * *" }
+  ]
+}

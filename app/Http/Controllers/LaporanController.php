@@ -98,6 +98,8 @@ class LaporanController extends Controller
 
     public function zipBukti(Request $request, string $token, ReportService $report, FileVault $vault): BinaryFileResponse
     {
+        // SEC: ZIP bukti wajib terenkripsi AES-256; jangan pernah membuat ZIP tanpa password.
+        abort_unless(ZipArchive::isEncryptionMethodSupported(ZipArchive::EM_AES_256), 503, 'Server belum mendukung ZIP terenkripsi. Hubungi pengelola aplikasi.');
         $simpanan = $request->session()->pull('zip_bukti.'.$token);
         abort_unless(is_string($simpanan), 410, 'Tautan ZIP sudah dipakai atau kedaluwarsa. Buat ZIP baru dari halaman Export Kustom.');
         $atur = Crypt::decrypt($simpanan);
