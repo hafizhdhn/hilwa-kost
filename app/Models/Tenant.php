@@ -74,6 +74,12 @@ class Tenant extends Model
         return $this->hasOne(Occupancy::class)->whereNull('selesai');
     }
 
+    /** Hunian terakhir (aktif atau yang terakhir ditutup). */
+    public function occupancyTerakhir(): HasOne
+    {
+        return $this->hasOne(Occupancy::class)->ofMany(['mulai' => 'max', 'id' => 'max']);
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(TenantDocument::class);
