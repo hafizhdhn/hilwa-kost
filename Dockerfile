@@ -46,4 +46,4 @@ RUN composer dump-autoload --no-dev --classmap-authoritative \
     && chown -R www-data:www-data storage bootstrap/cache /config/caddy /data/caddy
 USER www-data
 EXPOSE 80
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+CMD ["/app/deploy/mulai.sh"]
