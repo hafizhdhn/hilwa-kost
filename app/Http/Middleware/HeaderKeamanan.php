@@ -20,13 +20,16 @@ class HeaderKeamanan
 
         $vite = app()->environment('local') && is_file(public_path('hot')) ? ' '.trim((string) file_get_contents(public_path('hot'))).' ws:' : '';
 
+        // Unggahan sementara Livewire ke R2 memakai URL bertanda tangan langsung dari browser.
+        $unggah = self::asalUnggah();
+
         $csp = implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'".$vite,
             "style-src 'self' 'unsafe-inline'".$vite,
-            "img-src 'self' data: blob:",
+            "img-src 'self' data: blob:".$unggah,
             "font-src 'self' data:",
-            "connect-src 'self'".$vite,
+            "connect-src 'self'".$vite.$unggah,
             "media-src 'self' blob:",
             "worker-src 'self' blob:",
             "manifest-src 'self'",
@@ -51,5 +54,20 @@ class HeaderKeamanan
         $h->remove('X-Powered-By');
 
         return $response;
+    }
+
+    /** Asal (skema dan host) disk unggahan sementara bila memakai S3/R2, diawali spasi; kosong bila disk lokal. */
+    private static function asalUnggah(): string
+    {
+        $disk = config('livewire.temporary_file_upload.disk');
+        if (! $disk || config("filesystems.disks.{$disk}.driver") !== 's3') {
+            return '';
+        }
+        $url = parse_url((string) config("filesystems.disks.{$disk}.endpoint"));
+        if (empty($url['host'])) {
+            return '';
+        }
+
+        return ' '.($url['scheme'] ?? 'https').'://'.$url['host'].(isset($url['port']) ? ':'.$url['port'] : '');
     }
 }
