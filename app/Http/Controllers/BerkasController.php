@@ -6,9 +6,11 @@ use App\Models\Attachment;
 use App\Models\DocumentAccessLog;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\TenantDocument;
 use App\Models\User;
+use App\Services\Audit;
 use App\Services\FileVault;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,6 +76,7 @@ class BerkasController extends Controller
         ]);
 
         $dokumen->loadMissing('type', 'tenant');
+        Audit::catat('dokumen', $aksi === 'unduh' ? 'Unduh dokumen' : 'Lihat dokumen', $dokumen, ['jenis' => $dokumen->type->nama], $user);
         $nama = str($dokumen->type->nama.' '.$dokumen->tenant->kode.' v'.$dokumen->versi)->slug();
 
         return $this->kirim($isi, $dokumen->mime, (string) $nama, $aksi, $user);
@@ -118,6 +121,19 @@ class BerkasController extends Controller
         abort_unless(str_starts_with($mime, 'image/'), 404);
 
         return $this->kirim($isi, $mime, 'foto-'.$tenant->kode, 'lihat', $request->user(), watermark: false);
+    }
+
+    /** P25: logo usaha (bukan data pribadi), hanya untuk pengguna yang masuk. */
+    public function logo(): Response
+    {
+        $path = Setting::ambil('logo_usaha');
+        abort_if(! $path, 404);
+
+        return response($this->vault->ambil($path), 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     private function kirim(string $isi, string $mime, string $nama, string $aksi, User $user, bool $watermark = true): Response

@@ -39,6 +39,7 @@ Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
     Route::get('/berkas/foto-kamar', [BerkasController::class, 'fotoKamar'])->middleware(['signed', 'throttle:berkas'])->name('berkas.foto-kamar');
     Route::get('/bukti/{jenis}/{id}', [BerkasController::class, 'buktiTransaksi'])
         ->whereIn('jenis', ['pemasukan', 'pengeluaran'])->whereNumber('id')->middleware('throttle:berkas')->name('bukti.transaksi');
+    Route::get('/berkas/logo-usaha', [BerkasController::class, 'logo'])->middleware('throttle:berkas')->name('logo.usaha');
     Route::get('/berkas/foto-penghuni/{tenant}', [BerkasController::class, 'fotoPenghuni'])->middleware('throttle:berkas')->name('berkas.foto-penghuni');
 
     // FR-29: Ingatkan via WA (mencatat klik lalu membuka wa.me).

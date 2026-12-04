@@ -81,7 +81,7 @@ final class Format
         return self::BULAN_PANJANG[$t->month].' '.$t->year;
     }
 
-    /** Samarkan nomor: 6281234567890 menjadi 0812 **** 7890. */
+    /** Samarkan nomor: 6281234567890 menjadi 0812 •••• 7890. */
     public static function samarkanHp(?string $hp): string
     {
         if (! $hp) {
@@ -89,7 +89,51 @@ final class Format
         }
         $lokal = str_starts_with($hp, '62') ? '0'.substr($hp, 2) : $hp;
 
-        return substr($lokal, 0, 4).' **** '.substr($lokal, -4);
+        return substr($lokal, 0, 4).' •••• '.substr($lokal, -4);
+    }
+
+    /** Samarkan email: rizki.abang@gmail.com menjadi riz•••••@gmail.com. */
+    public static function samarkanEmail(?string $email): string
+    {
+        if (! $email || ! str_contains($email, '@')) {
+            return '-';
+        }
+        [$nama, $domain] = explode('@', $email, 2);
+
+        return mb_substr($nama, 0, min(3, max(1, mb_strlen($nama) - 2))).'•••••@'.$domain;
+    }
+
+    /** Samarkan IP: 114.79.10.12 menjadi 114.79.•••.12 (IPv6: hanya dua blok awal). */
+    public static function samarkanIp(?string $ip): string
+    {
+        if (! $ip) {
+            return '-';
+        }
+        if (str_contains($ip, '.')) {
+            $b = explode('.', $ip);
+
+            return count($b) === 4 ? $b[0].'.'.$b[1].'.•••.'.$b[3] : $ip;
+        }
+        $b = explode(':', $ip);
+
+        return implode(':', array_slice($b, 0, 2)).':•••';
+    }
+
+    /** Nama perangkat singkat dari user agent, mis. "HP Android", "iPhone", "Laptop". */
+    public static function perangkat(?string $ua): string
+    {
+        if (! $ua) {
+            return '-';
+        }
+
+        return match (true) {
+            str_contains($ua, 'iPhone') => 'iPhone',
+            str_contains($ua, 'iPad') => 'iPad',
+            str_contains($ua, 'Android') && str_contains($ua, 'Mobile') => 'HP Android',
+            str_contains($ua, 'Android') => 'Tablet Android',
+            str_contains($ua, 'Mobi') => 'HP',
+            default => 'Laptop',
+        };
     }
 
     /** Samarkan NIK atau No. KK: hanya 4 digit terakhir yang terlihat. */

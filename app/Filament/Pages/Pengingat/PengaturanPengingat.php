@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\ReminderService;
+use App\Support\Format;
 use App\Support\TemplatePesan;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -70,12 +71,7 @@ class PengaturanPengingat extends Page
 
     public static function samarkanEmail(?string $email): string
     {
-        if (! $email || ! str_contains($email, '@')) {
-            return '-';
-        }
-        [$nama, $domain] = explode('@', $email, 2);
-
-        return mb_substr($nama, 0, min(4, max(1, mb_strlen($nama) - 2))).'•••••@'.$domain;
+        return Format::samarkanEmail($email);
     }
 
     /** Contoh tagihan nyata untuk pratinjau; bila belum ada, data contoh. */

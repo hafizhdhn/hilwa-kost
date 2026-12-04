@@ -45,5 +45,8 @@
         <div><p>Pengurus {{ $usaha }}</p><div class="mt-20 border-b border-[#8B857B]"></div><p class="mt-2 text-redup">Nama dan tanda tangan</p></div>
     </section>
 </main>
+@if (request()->boolean('cetak'))
+    <script>addEventListener('load', () => window.print());</script>
+@endif
 </body>
 </html>

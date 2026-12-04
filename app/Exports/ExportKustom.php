@@ -205,6 +205,7 @@ final class ExportKustom
             $ws = $ss->createSheet(0)->setTitle('Ringkasan');
             $ws->setCellValue('A1', 'Export Kustom '.(string) Setting::ambil('nama_usaha'))->setCellValue('A2', 'Periode: '.$p->label())->setCellValue('A3', 'Dibuat: '.Format::waktu(now()).' oleh '.($oleh?->nama ?? 'Sistem'));
             $ws->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+            ExcelGaya::logo($ws, 'D1');
             $r = 5;
             foreach ($totalSel as $sumber => $ref) {
                 $ws->setCellValue("A{$r}", 'Total '.strtolower(self::SUMBER[$sumber]))->setCellValue("B{$r}", '='.$ref);

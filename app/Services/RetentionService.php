@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\KonflikException;
 use App\Models\Tenant;
 use App\Models\TenantDocument;
 use App\Models\User;
@@ -94,7 +95,9 @@ final class RetentionService
         $zip->addFromString('data-penghuni.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         foreach ($tenant->documents()->with('type')->whereNotNull('path')->get() as $doc) {
             /** @var TenantDocument $doc */
-            $ext = match ($doc->mime) { 'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg' };
+            $ext = match ($doc->mime) {
+                'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
+            };
             $zip->addFromString('dokumen/'.str($doc->type->nama)->slug().'-v'.$doc->versi.'.'.$ext, $this->vault->ambil($doc->path));
         }
         $zip->close();
@@ -107,7 +110,7 @@ final class RetentionService
     public function hapusPermanen(Tenant $tenant, ?User $oleh): void
     {
         if ($tenant->isAktif()) {
-            throw new \App\Exceptions\KonflikException('Penghuni masih aktif. Catat keluar terlebih dahulu.');
+            throw new KonflikException('Penghuni masih aktif. Catat keluar terlebih dahulu.');
         }
         DB::transaction(function () use ($tenant, $oleh) {
             $this->hapusDokumenIdentitas($tenant, 'Permintaan hapus data oleh penghuni', $oleh);
@@ -116,7 +119,29 @@ final class RetentionService
                 'tempat_lahir' => null, 'tanggal_lahir' => null, 'jenis_kelamin' => null, 'no_hp' => null,
                 'alamat_asal' => null, 'pekerjaan' => null, 'kontak_darurat' => null, 'foto_path' => null, 'catatan' => null,
             ])->save();
+            $this->bersihkanJejak($tenant);
             Audit::catat('privasi', 'Data pribadi penghuni dihapus permanen', $tenant, ['kode' => $tenant->kode], $oleh);
         });
+    }
+
+    /** Data pribadi yang dihapus permanen juga dihapus dari nilai lama dan baru di jejak audit; kejadiannya tetap tercatat. */
+    private function bersihkanJejak(Tenant $tenant): void
+    {
+        $kolom = ['nama', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin', 'pekerjaan', 'catatan', 'foto_path', 'persetujuan_at', 'alasan_perpanjang'];
+        DB::table('activity_log')->where('subject_type', $tenant->getMorphClass())->where('subject_id', $tenant->id)
+            ->whereNotNull('attribute_changes')->orderBy('id')->each(function ($baris) use ($kolom) {
+                $c = json_decode((string) $baris->attribute_changes, true);
+                if (! is_array($c)) {
+                    return;
+                }
+                foreach (['attributes', 'old'] as $bagian) {
+                    foreach ($kolom as $k) {
+                        if (isset($c[$bagian]) && array_key_exists($k, $c[$bagian]) && $c[$bagian][$k] !== null) {
+                            $c[$bagian][$k] = '(dihapus)';
+                        }
+                    }
+                }
+                DB::table('activity_log')->where('id', $baris->id)->update(['attribute_changes' => json_encode($c, JSON_UNESCAPED_UNICODE)]);
+            });
     }
 }

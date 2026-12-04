@@ -50,6 +50,7 @@ class MasukController extends Controller
 
         if (! $user || ! $cocok || ! $user->aktif) {
             RateLimiter::hit($kunci, $detik);
+            Audit::catat('keamanan', 'Gagal masuk', $user, ['email' => self::samarkanEmail($data['email'])]);
             if (RateLimiter::tooManyAttempts($kunci, $maks)) {
                 $this->beritahuTerkunci($data['email'], $request);
 
@@ -113,9 +114,14 @@ class MasukController extends Controller
         return "Terlalu banyak percobaan, coba lagi dalam {$menit} menit.";
     }
 
+    private static function samarkanEmail(string $email): string
+    {
+        return preg_replace('/(?<=.).(?=[^@]*@)/u', '*', $email) ?? $email;
+    }
+
     private function beritahuTerkunci(string $email, Request $request): void
     {
-        $samar = preg_replace('/(?<=.).(?=[^@]*@)/u', '*', $email) ?? $email;
+        $samar = self::samarkanEmail($email);
         Audit::catat('keamanan', 'Login terkunci', null, ['email' => $samar, 'ip' => $request->ip()]);
         $pengurus = User::query()->aktif()->where('peran', User::PENGURUS)->get();
         Notification::send($pengurus, new PemberitahuanSistem(

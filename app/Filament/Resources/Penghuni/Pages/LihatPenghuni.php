@@ -106,6 +106,7 @@ class LihatPenghuni extends ViewRecord
                     'ip' => request()->ip(),
                     'perangkat' => mb_substr((string) request()->userAgent(), 0, 250),
                 ]);
+                Audit::catat('dokumen', 'Tampilkan NIK', $this->record, [], auth()->user());
                 $this->nikTerlihat = true;
             });
     }

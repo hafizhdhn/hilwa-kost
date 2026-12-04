@@ -186,5 +186,8 @@ class LaporanController extends Controller
             'sampai' => $p->sampai->toDateString(),
             'filter' => $filter,
         ]);
+        if ($jenis !== 'zip') {
+            Audit::catat('laporan', 'Unduh '.ExportLog::JENIS[$jenis], null, ['periode' => $p->label()], $request->user());
+        }
     }
 }

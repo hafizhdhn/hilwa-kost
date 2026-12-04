@@ -62,6 +62,7 @@ final class LaporanJadi
         $info->getColumnDimension('B')->setWidth(100);
         $info->getStyle('B7')->getAlignment()->setWrapText(true);
         ExcelGaya::cetak($info);
+        ExcelGaya::logo($info, 'C1');
 
         // Pemasukan
         $wsIn = $ss->createSheet()->setTitle('Pemasukan');

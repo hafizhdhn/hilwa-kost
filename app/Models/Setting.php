@@ -26,6 +26,8 @@ class Setting extends Model
         'nama_usaha' => 'Hilwa Kost',
         'alamat_usaha' => '',
         'kontak_usaha' => '',
+        'email_usaha' => '',
+        'logo_usaha' => null,
         'interval_telat_hari' => 3,
         'masa_simpan_tahun' => 2,
         'template_push' => 'Pengingat Hilwa Kost: {kamar} ({nama}) {jumlah}, jatuh tempo {jatuh_tempo} ({sisa_hari}).',

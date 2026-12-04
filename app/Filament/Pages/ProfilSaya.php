@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Services\Audit;
+use App\Support\NomorWa;
 use App\Support\PerangkatTepercaya;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile;
@@ -33,7 +34,19 @@ class ProfilSaya extends EditProfile
 
     public function getTitle(): string
     {
-        return 'Profil dan keamanan saya';
+        return 'Pengaturan';
+    }
+
+    public function getSubheading(): ?string
+    {
+        $u = Filament::auth()->user();
+
+        return 'Akun '.$u->nama.', '.ucfirst($u->peran).'.';
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [Pengaturan\DataUsaha::getUrl() => 'Pengaturan', 'Profil & Keamanan'];
     }
 
     public function form(Schema $schema): Schema
@@ -44,13 +57,12 @@ class ProfilSaya extends EditProfile
             TextInput::make('no_wa')->label('No. WhatsApp')->tel()->maxLength(20)
                 ->helperText('Dipakai untuk tombol bantuan di Mode Pemilik. Format 08xx atau 628xx.')
                 ->rule(fn () => function (string $attr, $value, $fail) {
-                    if (filled($value) && ! \App\Support\NomorWa::valid($value)) {
+                    if (filled($value) && ! NomorWa::valid($value)) {
                         $fail('Nomor WhatsApp tidak valid.');
                     }
                 }),
             CheckboxList::make('kanal_notifikasi')->label('Kirim pengingat lewat')
                 ->options(['push' => 'Notifikasi push di HP', 'email' => 'Email', 'aplikasi' => 'Lonceng di aplikasi'])
-                ->formatStateUsing(fn ($state) => array_keys(array_filter((array) $state)))
                 ->dehydrateStateUsing(fn ($state) => ['push' => in_array('push', (array) $state, true), 'email' => in_array('email', (array) $state, true), 'aplikasi' => in_array('aplikasi', (array) $state, true)])
                 ->columns(3),
             $this->getPasswordFormComponent()->label('Kata sandi baru')->helperText('Kosongkan bila tidak ingin mengganti. Minimal 10 karakter, huruf dan angka.'),
@@ -59,9 +71,18 @@ class ProfilSaya extends EditProfile
         ]);
     }
 
+    /** Kanal disimpan sebagai {push: bool, ...}, CheckboxList butuh daftar kunci yang dicentang. */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['kanal_notifikasi'] = array_keys(array_filter((array) ($data['kanal_notifikasi'] ?? [])));
+
+        return $data;
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            View::make('filament.pengaturan.tab')->viewData(['aktif' => 'profil']),
             Section::make('Data diri')->schema([$this->getFormContentComponent()]),
             ...Arr::wrap($this->getMultiFactorAuthenticationContentComponent()),
             Section::make('Sesi aktif dan perangkat')

@@ -2,9 +2,13 @@
 
 namespace App\Exports;
 
+use App\Models\Setting;
+use App\Services\FileVault;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -51,7 +55,7 @@ final class ExcelGaya
 
     public static function huruf(int $kolom): string
     {
-        return \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($kolom);
+        return Coordinate::stringFromColumnIndex($kolom);
     }
 
     public static function tanggal(\DateTimeInterface $t): float
@@ -62,5 +66,20 @@ final class ExcelGaya
     public static function judulTebal(Worksheet $ws, string $sel): void
     {
         $ws->getStyle($sel)->getFont()->setBold(true);
+    }
+
+    /** P25: logo usaha (bila diunggah) di sel tertentu, tinggi 48 px. */
+    public static function logo(Worksheet $ws, string $sel): void
+    {
+        $path = Setting::ambil('logo_usaha');
+        if (! $path) {
+            return;
+        }
+        try {
+            $gambar = MemoryDrawing::fromString(app(FileVault::class)->ambil($path));
+        } catch (\Throwable) {
+            return;
+        }
+        $gambar->setName('Logo')->setCoordinates($sel)->setHeight(48)->setWorksheet($ws);
     }
 }
