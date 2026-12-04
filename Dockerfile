@@ -1,16 +1,7 @@
 # Hilwa Kost untuk Vercel Container Runtime (FrankenPHP, PHP 8.4).
 # Variabel lingkungan dari Vercel dipasang saat container dijalankan, jadi config TIDAK di-cache saat build.
 
-# 1. Aset front-end (Tailwind, font lokal) dengan Vite
-FROM node:22-bookworm-slim AS aset
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY vite.config.js ./
-COPY resources ./resources
-RUN npm run build
-
-# 2. Dependensi PHP tanpa paket pengembangan
+# 1. Dependensi PHP tanpa paket pengembangan
 FROM dunglas/frankenphp:1-php8.4-bookworm AS dasar
 RUN install-php-extensions pdo_pgsql gd intl zip bcmath exif opcache
 ENV COMPOSER_ALLOW_SUPERUSER=1
@@ -20,6 +11,17 @@ WORKDIR /app
 FROM dasar AS vendor
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader
+
+# 2. Aset front-end (Tailwind, font lokal) dengan Vite. Tema Filament butuh vendor/filament dan kelas di app/Filament.
+FROM node:22-bookworm-slim AS aset
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --from=vendor /app/vendor/filament ./vendor/filament
+COPY .gitignore vite.config.js ./
+COPY resources ./resources
+COPY app ./app
+RUN npm run build
 
 # 3. Image akhir
 FROM dasar
