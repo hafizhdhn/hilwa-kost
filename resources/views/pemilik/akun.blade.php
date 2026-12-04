@@ -1,8 +1,11 @@
 @extends('layouts.pemilik')
 @section('judul', 'Akun')
 @section('isi')
-<h1 class="font-serif text-3xl font-semibold">Akun</h1>
-<div class="kartu mt-6 flex items-center gap-4">
+<h1 class="font-serif text-3xl font-semibold lg:text-4xl">Akun</h1>
+<p class="mt-1 text-redup">{{ $user->nama }}, Pemilik</p>
+<div class="mt-6 grid gap-6 lg:mt-8 lg:grid-cols-2 lg:items-start">
+<div>
+<div class="kartu flex items-center gap-4">
     <span class="grid size-16 place-items-center rounded-full bg-teal-900 text-xl font-bold text-emas-300" aria-hidden="true">{{ \App\Support\Format::inisial($user->nama) }}</span>
     <div><p class="text-xl font-bold">{{ $user->nama }}</p><p class="text-redup">{{ $user->email }}</p></div>
 </div>
@@ -25,19 +28,23 @@
     <button type="button" id="tombol-push" class="tombol-garis mt-4 hidden min-h-[3.25rem] w-full">Aktifkan notifikasi</button>
 </div>
 
+<form method="POST" action="{{ route('logout') }}" class="mt-6">
+    @csrf
+    <button class="tombol min-h-[3.25rem] w-full bg-merah text-white hover:bg-merah/90">Keluar</button>
+</form>
+</div>
+<div>
 @if ($pengurus)
-    <div class="kartu mt-4">
+    <div class="rounded-2xl bg-[#FAF6EF] p-6 ring-1 ring-emas-100">
         <p class="text-lg font-semibold">Butuh bantuan?</p>
         <p class="mt-1 text-redup">Hubungi Pengurus, {{ $pengurus->nama }}.</p>
         <a href="{{ \App\Support\NomorWa::tautan($pengurus->no_wa, 'Halo, saya butuh bantuan aplikasi Hilwa Kost.') }}" target="_blank" rel="noopener" class="tombol-wa mt-4 min-h-[3.25rem] w-full">Hubungi Pengurus via WhatsApp</a>
     </div>
 @endif
 
-<form method="POST" action="{{ route('logout') }}" class="mt-8">
-    @csrf
-    <button class="tombol min-h-[3.25rem] w-full border border-merah/30 bg-white text-merah hover:bg-merah-muda">Keluar</button>
-</form>
-<p class="mt-8 text-center text-sm text-redup">Pasang di HP: buka menu browser, pilih Tambahkan ke Layar Utama.</p>
+<p class="mt-6 text-sm text-redup lg:text-base">Pasang di HP: buka menu browser, pilih Tambahkan ke Layar Utama.</p>
+</div>
+</div>
 
 <script>
 (function () {
