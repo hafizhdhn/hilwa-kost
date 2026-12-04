@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Support;
+
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+
+/**
+ * Format tampilan Indonesia (NFR-11): Rp1.250.000, 4 Des 2026, zona Asia/Jakarta.
+ */
+final class Format
+{
+    public const BULAN_PENDEK = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    public const BULAN_PANJANG = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    public const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+    public static function rupiah(int|float|string|null $nilai): string
+    {
+        $nilai = (int) round((float) ($nilai ?? 0));
+        $tanda = $nilai < 0 ? '-' : '';
+
+        return $tanda.'Rp'.number_format(abs($nilai), 0, ',', '.');
+    }
+
+    public static function tanggal(CarbonInterface|string|null $tanggal): string
+    {
+        if ($tanggal === null || $tanggal === '') {
+            return '-';
+        }
+        $t = $tanggal instanceof CarbonInterface ? $tanggal : Carbon::parse($tanggal);
+
+        return $t->day.' '.self::BULAN_PENDEK[$t->month].' '.$t->year;
+    }
+
+    public static function tanggalPanjang(CarbonInterface|string $tanggal): string
+    {
+        $t = $tanggal instanceof CarbonInterface ? $tanggal : Carbon::parse($tanggal);
+
+        return self::HARI[$t->dayOfWeek].', '.$t->day.' '.self::BULAN_PANJANG[$t->month].' '.$t->year;
+    }
+
+    public static function tanggalHari(CarbonInterface|string $tanggal): string
+    {
+        $t = $tanggal instanceof CarbonInterface ? $tanggal : Carbon::parse($tanggal);
+
+        return self::HARI[$t->dayOfWeek].' '.self::tanggal($t);
+    }
+
+    public static function waktu(CarbonInterface|string|null $waktu): string
+    {
+        if ($waktu === null || $waktu === '') {
+            return '-';
+        }
+        $t = ($waktu instanceof CarbonInterface ? Carbon::instance($waktu) : Carbon::parse($waktu))->setTimezone('Asia/Jakarta');
+
+        return self::tanggal($t).', '.$t->format('H.i').' WIB';
+    }
+
+    public static function bulanTahun(CarbonInterface $t): string
+    {
+        return self::BULAN_PANJANG[$t->month].' '.$t->year;
+    }
+
+    /** Samarkan nomor: 6281234567890 menjadi 0812 **** 7890. */
+    public static function samarkanHp(?string $hp): string
+    {
+        if (! $hp) {
+            return '-';
+        }
+        $lokal = str_starts_with($hp, '62') ? '0'.substr($hp, 2) : $hp;
+
+        return substr($lokal, 0, 4).' **** '.substr($lokal, -4);
+    }
+
+    /** Samarkan NIK atau No. KK: hanya 4 digit terakhir yang terlihat. */
+    public static function samarkanNik(?string $nik): string
+    {
+        if (! $nik) {
+            return '-';
+        }
+
+        return str_repeat('*', max(0, strlen($nik) - 4)).substr($nik, -4);
+    }
+
+    public static function hpLokal(?string $hp): string
+    {
+        if (! $hp) {
+            return '-';
+        }
+
+        return str_starts_with($hp, '62') ? '0'.substr($hp, 2) : $hp;
+    }
+
+    public static function lamaTinggal(CarbonInterface|string $mulai, CarbonInterface|string|null $selesai = null): string
+    {
+        $a = Carbon::parse($mulai)->startOfDay();
+        $b = $selesai ? Carbon::parse($selesai)->startOfDay() : Carbon::today('Asia/Jakarta');
+        $bulan = (int) $a->diffInMonths($b);
+        if ($bulan < 1) {
+            return ((int) $a->diffInDays($b)).' hari';
+        }
+        $tahun = intdiv($bulan, 12);
+        $sisa = $bulan % 12;
+        if ($tahun === 0) {
+            return $bulan.' bulan';
+        }
+
+        return $tahun.' tahun'.($sisa ? ' '.$sisa.' bulan' : '');
+    }
+
+    public static function inisial(string $nama): string
+    {
+        $kata = preg_split('/\s+/', trim($nama)) ?: [];
+        $a = mb_substr($kata[0] ?? '', 0, 1);
+        $b = count($kata) > 1 ? mb_substr($kata[count($kata) - 1], 0, 1) : mb_substr($kata[0] ?? '', 1, 1);
+
+        return mb_strtoupper($a.$b);
+    }
+}
