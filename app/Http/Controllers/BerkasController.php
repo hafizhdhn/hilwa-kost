@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Attachment;
 use App\Models\DocumentAccessLog;
+use App\Models\Expense;
+use App\Models\Income;
 use App\Models\Tenant;
 use App\Models\TenantDocument;
 use App\Models\User;
 use App\Services\FileVault;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
@@ -87,6 +90,24 @@ class BerkasController extends Controller
         return $this->kirim($this->vault->ambil($lampiran->path), $lampiran->mime, pathinfo($lampiran->nama_asli, PATHINFO_FILENAME) ?: 'bukti', $aksi, $user, watermark: false);
     }
 
+    /**
+     * Tautan bukti di Excel (FR-43, FR-44): tautan tetap yang membuka bukti lewat tautan bertanda tangan 5 menit.
+     * Butuh sesi masuk, jadi berkas Excel yang tersebar tidak membuka bukti bagi orang lain.
+     */
+    public function buktiTransaksi(Request $request, string $jenis, int $id): Response|RedirectResponse
+    {
+        $model = ($jenis === 'pemasukan' ? Income::query()->with('payment.attachments') : Expense::query())
+            ->with('attachments')->findOrFail($id);
+        Gate::authorize('view', $model);
+        $lampiran = $model->attachments->concat($model instanceof Income ? ($model->payment?->attachments ?? collect()) : collect())->values();
+        abort_if($lampiran->isEmpty(), 404, 'Transaksi ini belum punya bukti.');
+        if ($lampiran->count() === 1) {
+            return redirect()->away(self::tautanLampiran($lampiran->first()));
+        }
+
+        return response()->view('berkas.daftar-bukti', ['kode' => $model->kode, 'lampiran' => $lampiran])->header('Cache-Control', 'no-store, private');
+    }
+
     public function fotoPenghuni(Request $request, Tenant $tenant): Response
     {
         Gate::authorize('view', $tenant);
@@ -101,7 +122,9 @@ class BerkasController extends Controller
 
     private function kirim(string $isi, string $mime, string $nama, string $aksi, User $user, bool $watermark = true): Response
     {
-        $ekstensi = match ($mime) { 'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg' };
+        $ekstensi = match ($mime) {
+            'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
+        };
 
         if ($watermark && $aksi === 'lihat' && str_starts_with($mime, 'image/')) {
             $isi = $this->beriWatermark($isi, $user);

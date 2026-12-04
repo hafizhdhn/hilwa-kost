@@ -42,7 +42,7 @@
 .fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat { border-radius: 1rem; }
 
 /* Komponen khusus Hilwa Kost */
-.hk-kartu { background: #fff; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 1px 2px rgb(20 26 26 / .06); outline: 1px solid rgb(20 26 26 / .06); }
+.hk-kartu { min-width: 0; background: #fff; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 1px 2px rgb(20 26 26 / .06); outline: 1px solid rgb(20 26 26 / .06); }
 .hk-kartu-gelap { background: var(--color-teal-900); color: #F6F3EE; }
 .hk-label { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6F6A62; }
 .hk-angka { font-size: 1.875rem; font-weight: 700; color: #141A1A; font-variant-numeric: tabular-nums; }

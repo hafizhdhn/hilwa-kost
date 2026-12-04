@@ -61,6 +61,7 @@ final class ExportKustom
             'sumber' => $sumber ?: ['pemasukan', 'pengeluaran'],
             'sheet_ringkasan' => (bool) ($atur['sheet_ringkasan'] ?? true),
             'hyperlink' => (bool) ($atur['hyperlink'] ?? true),
+            'sheet_tunggakan' => (bool) ($atur['sheet_tunggakan'] ?? false),
             'filter' => array_filter([
                 'property_id' => $atur['filter']['property_id'] ?? null,
                 'jenis' => $atur['filter']['jenis'] ?? null,
@@ -92,7 +93,7 @@ final class ExportKustom
                 'jumlah' => $m->jumlah,
                 'keterangan' => $m->keterangan,
                 'bukti' => $isIncome ? $m->punyaBukti() : $m->attachments->isNotEmpty(),
-                '_url' => url('/pengurus/'.$sumber.'/'.$m->id),
+                '_url' => route('bukti.transaksi', ['jenis' => $sumber, 'id' => $m->id]),
                 '_bulan' => Format::BULAN_PENDEK[$m->tanggal->month].' '.$m->tanggal->year,
                 '_bulan_urut' => $m->tanggal->format('Y-m'),
             ];
@@ -196,6 +197,10 @@ final class ExportKustom
             ExcelGaya::cetak($ws);
         }
 
+        if ($atur['sheet_tunggakan']) {
+            $this->sheetTunggakan($ss, $p, $atur['filter']);
+        }
+
         if ($atur['sheet_ringkasan']) {
             $ws = $ss->createSheet(0)->setTitle('Ringkasan');
             $ws->setCellValue('A1', 'Export Kustom '.(string) Setting::ambil('nama_usaha'))->setCellValue('A2', 'Periode: '.$p->label())->setCellValue('A3', 'Dibuat: '.Format::waktu(now()).' oleh '.($oleh?->nama ?? 'Sistem'));
@@ -215,6 +220,35 @@ final class ExportKustom
         $ss->setActiveSheetIndex(0);
 
         return $ss;
+    }
+
+    private function sheetTunggakan(Spreadsheet $ss, Periode $p, array $filter): void
+    {
+        $ws = $ss->createSheet()->setTitle('Tunggakan');
+        ExcelGaya::header($ws, ['Kamar', 'Penanggung jawab', 'Periode', 'Jatuh tempo', 'Jumlah', 'Terbayar', 'Sisa', 'Hari telat']);
+        $r = 2;
+        $tunggakan = $this->report->tunggakan($p, $filter);
+        foreach ($tunggakan as $b) {
+            $ws->setCellValue("A{$r}", $b->lease->unit->namaLengkap())
+                ->setCellValue("B{$r}", $b->lease->penanggungJawab?->nama)
+                ->setCellValue("C{$r}", $b->labelPeriode())
+                ->setCellValue("D{$r}", ExcelGaya::tanggal($b->jatuh_tempo))
+                ->setCellValue("E{$r}", $b->jumlah)
+                ->setCellValue("F{$r}", $b->terbayar)
+                ->setCellValue("G{$r}", "=E{$r}-F{$r}")
+                ->setCellValue("H{$r}", $b->hariTelat());
+            $r++;
+        }
+        if ($tunggakan->isEmpty()) {
+            $ws->setCellValue('A2', 'Tidak ada tunggakan');
+            $r = 3;
+        }
+        $ws->setCellValue("F{$r}", 'Total')->setCellValue("G{$r}", '=SUBTOTAL(9,G2:G'.($r - 1).')');
+        $ws->getStyle("F{$r}:G{$r}")->getFont()->setBold(true);
+        $ws->getStyle("D2:D{$r}")->getNumberFormat()->setFormatCode(ExcelGaya::TANGGAL);
+        $ws->getStyle("E2:G{$r}")->getNumberFormat()->setFormatCode(ExcelGaya::RUPIAH);
+        ExcelGaya::lebar($ws, [14, 24, 18, 14, 16, 16, 16, 10]);
+        ExcelGaya::cetak($ws);
     }
 
     private function bukti($ws, string $sel, bool $ada, string $url, bool $hyperlink): void

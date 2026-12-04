@@ -6,8 +6,10 @@ use App\Models\Bill;
 use App\Models\Category;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Setting;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\ReportService;
 use App\Support\Format;
@@ -74,11 +76,11 @@ final class LaporanJadi
                 ->setCellValue("E{$r}", $i->tenant?->nama)
                 ->setCellValue("F{$r}", $i->category?->nama)
                 ->setCellValue("G{$r}", $i->payment?->bill?->labelPeriode() ?? '')
-                ->setCellValue("H{$r}", \App\Models\Payment::METODE[$i->metode] ?? $i->metode)
+                ->setCellValue("H{$r}", Payment::METODE[$i->metode] ?? $i->metode)
                 ->setCellValue("I{$r}", $i->jumlah)
                 ->setCellValue("J{$r}", $i->keterangan)
                 ->setCellValue("L{$r}", Property::JENIS[$i->property?->jenis] ?? '');
-            $this->tautanBukti($wsIn, "K{$r}", $i->punyaBukti(), url('/pengurus/pemasukan/'.$i->id));
+            $this->tautanBukti($wsIn, "K{$r}", $i->punyaBukti(), route('bukti.transaksi', ['jenis' => 'pemasukan', 'id' => $i->id]));
             $r++;
         }
         if ($masuk->isEmpty()) {
@@ -106,10 +108,10 @@ final class LaporanJadi
                 ->setCellValue("D{$r}", $e->unit?->nomor)
                 ->setCellValue("E{$r}", $e->category?->nama)
                 ->setCellValue("F{$r}", $e->dibayar_ke)
-                ->setCellValue("G{$r}", \App\Models\Payment::METODE[$e->metode] ?? $e->metode)
+                ->setCellValue("G{$r}", Payment::METODE[$e->metode] ?? $e->metode)
                 ->setCellValue("H{$r}", $e->jumlah)
                 ->setCellValue("I{$r}", $e->keterangan);
-            $this->tautanBukti($wsOut, "J{$r}", $e->attachments->isNotEmpty(), url('/pengurus/pengeluaran/'.$e->id));
+            $this->tautanBukti($wsOut, "J{$r}", $e->attachments->isNotEmpty(), route('bukti.transaksi', ['jenis' => 'pengeluaran', 'id' => $e->id]));
             $r++;
         }
         if ($keluar->isEmpty()) {
@@ -286,7 +288,7 @@ final class LaporanJadi
             $bagian[] = 'Kategori: '.Category::find($id)?->nama;
         }
         if ($id = $filter['unit_id'] ?? null) {
-            $bagian[] = 'Kamar: '.\App\Models\Unit::find($id)?->nomor;
+            $bagian[] = 'Kamar: '.Unit::find($id)?->nomor;
         }
 
         return $bagian ? implode(', ', $bagian) : 'Semua properti';

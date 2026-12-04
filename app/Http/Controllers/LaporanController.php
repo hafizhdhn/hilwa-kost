@@ -7,12 +7,16 @@ use App\Exports\LaporanJadi;
 use App\Models\ExportLog;
 use App\Models\ExportTemplate;
 use App\Models\Tenant;
+use App\Services\Audit;
 use App\Services\FileVault;
 use App\Services\ReportService;
 use App\Services\RetentionService;
 use App\Support\Periode;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -77,19 +81,41 @@ class LaporanController extends Controller
         return response()->download($path, 'Export-Kustom-Hilwa-Kost_'.$p->namaBerkas().'.xlsx', ['Content-Type' => self::XLSX, 'Cache-Control' => 'no-store, private'])->deleteFileAfterSend();
     }
 
-    /** FR-46: semua bukti transaksi pada periode dalam satu ZIP, nama berkas memakai kode transaksi. */
-    public function zipBukti(Request $request, ReportService $report, FileVault $vault): BinaryFileResponse
+    /**
+     * FR-46: siapkan ZIP bukti ber-password AES-256. Password dibuat acak dan hanya ditampilkan sekali;
+     * pengaturan disimpan di sesi (terenkripsi) dan tautan unduh bertanda tangan berlaku 5 menit, sekali pakai.
+     *
+     * @return array{url: string, sandi: string}
+     */
+    public static function siapkanZip(Periode $p, array $filter): array
     {
-        $p = self::periode($request);
-        $filter = self::filter($request);
+        $token = Str::random(40);
+        $sandi = implode('-', str_split(Str::upper(Str::random(12)), 4));
+        session()->put('zip_bukti.'.$token, Crypt::encrypt(['sandi' => $sandi, 'dari' => $p->dari->toDateString(), 'sampai' => $p->sampai->toDateString(), 'filter' => $filter]));
+
+        return ['url' => URL::temporarySignedRoute('laporan.zip', now()->addMinutes(5), ['token' => $token]), 'sandi' => $sandi];
+    }
+
+    public function zipBukti(Request $request, string $token, ReportService $report, FileVault $vault): BinaryFileResponse
+    {
+        $simpanan = $request->session()->pull('zip_bukti.'.$token);
+        abort_unless(is_string($simpanan), 410, 'Tautan ZIP sudah dipakai atau kedaluwarsa. Buat ZIP baru dari halaman Export Kustom.');
+        $atur = Crypt::decrypt($simpanan);
+        $p = Periode::dariString($atur['dari'], $atur['sampai']);
+        $filter = (array) $atur['filter'];
+
         $path = tempnam(sys_get_temp_dir(), 'hilwa-zip-');
         $zip = new ZipArchive;
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         $jumlah = 0;
-        $tambah = function (string $folder, string $kode, $lampiran) use ($zip, $vault, &$jumlah) {
-            foreach ($lampiran as $i => $l) {
-                $ext = match ($l->mime) { 'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg' };
-                $zip->addFromString($folder.'/'.$kode.($i ? '-'.($i + 1) : '').'.'.$ext, $vault->ambil($l->path));
+        $tambah = function (string $folder, string $kode, $lampiran) use ($zip, $vault, $atur, &$jumlah) {
+            foreach ($lampiran->values() as $i => $l) {
+                $ext = match ($l->mime) {
+                    'application/pdf' => 'pdf', 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
+                };
+                $nama = $folder.'/'.$kode.($i ? '-'.($i + 1) : '').'.'.$ext;
+                $zip->addFromString($nama, $vault->ambil($l->path));
+                $zip->setEncryptionName($nama, ZipArchive::EM_AES_256, $atur['sandi']);
                 $jumlah++;
             }
         };
@@ -101,9 +127,11 @@ class LaporanController extends Controller
         }
         if ($jumlah === 0) {
             $zip->addFromString('BACA-SAYA.txt', 'Tidak ada bukti transaksi pada periode '.$p->label().'.');
+            $zip->setEncryptionName('BACA-SAYA.txt', ZipArchive::EM_AES_256, $atur['sandi']);
         }
         $zip->close();
-        $this->catat($request, 'zip', $p, $filter);
+        $this->catat($request, 'zip', $p, $filter + ['jumlah_file' => $jumlah]);
+        Audit::catat('laporan', 'ZIP bukti diunduh', null, ['periode' => $p->label(), 'jumlah_file' => $jumlah] + $filter, $request->user());
 
         return response()->download($path, 'Bukti-Hilwa-Kost_'.$p->namaBerkas().'.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'no-store, private'])->deleteFileAfterSend();
     }
@@ -143,6 +171,7 @@ class LaporanController extends Controller
             'sumber' => $request->input('sumber'),
             'sheet_ringkasan' => $request->boolean('sheet_ringkasan', true),
             'hyperlink' => $request->boolean('hyperlink', true),
+            'sheet_tunggakan' => $request->boolean('sheet_tunggakan'),
             'filter' => self::filter($request),
         ];
     }

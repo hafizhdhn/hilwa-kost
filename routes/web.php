@@ -37,6 +37,8 @@ Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
     Route::get('/berkas/lampiran/{lampiran}/{aksi}', [BerkasController::class, 'lampiran'])
         ->whereIn('aksi', ['lihat', 'unduh'])->middleware(['signed', 'throttle:berkas'])->name('berkas.lampiran');
     Route::get('/berkas/foto-kamar', [BerkasController::class, 'fotoKamar'])->middleware(['signed', 'throttle:berkas'])->name('berkas.foto-kamar');
+    Route::get('/bukti/{jenis}/{id}', [BerkasController::class, 'buktiTransaksi'])
+        ->whereIn('jenis', ['pemasukan', 'pengeluaran'])->whereNumber('id')->middleware('throttle:berkas')->name('bukti.transaksi');
     Route::get('/berkas/foto-penghuni/{tenant}', [BerkasController::class, 'fotoPenghuni'])->middleware('throttle:berkas')->name('berkas.foto-penghuni');
 
     // FR-29: Ingatkan via WA (mencatat klik lalu membuka wa.me).
@@ -53,7 +55,7 @@ Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
 // FR-44 sampai FR-46: Export Kustom hanya Pengurus.
 Route::middleware(['auth', 'peran:pengurus'])->group(function () {
     Route::get('/laporan/kustom', [LaporanController::class, 'kustom'])->middleware('throttle:export')->name('laporan.kustom');
-    Route::get('/laporan/kustom/zip', [LaporanController::class, 'zipBukti'])->middleware('throttle:export')->name('laporan.zip');
+    Route::get('/laporan/zip/{token}', [LaporanController::class, 'zipBukti'])->middleware(['signed', 'throttle:export'])->name('laporan.zip');
     Route::get('/penghuni/{tenant}/ekspor', [LaporanController::class, 'eksporPenghuni'])->middleware('throttle:export')->name('penghuni.ekspor');
     Route::get('/formulir-persetujuan', [LaporanController::class, 'formulir'])->name('formulir.persetujuan');
 });

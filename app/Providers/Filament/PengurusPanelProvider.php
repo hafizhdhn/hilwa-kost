@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarInisial;
+use App\Filament\Pages\ProfilSaya;
 use App\Http\Middleware\AlihkanPemilik;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\FontProviders\LocalFontProvider;
@@ -77,10 +79,12 @@ class PengurusPanelProvider extends PanelProvider
             ->breadcrumbs(true)
             ->unsavedChangesAlerts()
             ->spa()
+            // Unduhan dan berkas harus dibuka sebagai permintaan biasa, bukan navigasi SPA.
+            ->spaUrlExceptions(fn (): array => [url('/laporan/*'), url('/bukti/*'), url('/berkas/*'), url('/tagihan/*'), url('/penghuni/*'), url('/formulir-persetujuan')])
             ->multiFactorAuthentication([
                 AppAuthentication::make()->recoverable()->regenerableRecoveryCodes()->brandName('Hilwa Kost'),
             ], isRequired: true)
-            ->profile(\App\Filament\Pages\ProfilSaya::class, isSimple: false)
+            ->profile(ProfilSaya::class, isSimple: false)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
@@ -101,6 +105,6 @@ class PengurusPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
-            ->defaultAvatarProvider(\App\Filament\AvatarInisial::class);
+            ->defaultAvatarProvider(AvatarInisial::class);
     }
 }
