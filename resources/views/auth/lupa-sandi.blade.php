@@ -2,7 +2,6 @@
 @section('judul', 'Lupa kata sandi')
 @section('isi')
 <a href="{{ route('login') }}" class="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-emas-700 hover:underline">
-    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>
     Kembali ke halaman Masuk
 </a>
 <h1 class="font-serif text-4xl font-semibold">Lupa kata sandi</h1>

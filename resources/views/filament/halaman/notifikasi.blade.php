@@ -9,7 +9,7 @@
             <p x-data="{ pesan: '' }" class="mt-4">
                 <button type="button" x-on:click="window.hilwaPush.aktifkan().then(() => status = 'aktif').catch(e => pesan = e.message)"
                         class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50">
-                    Aktifkan sekarang <x-filament::icon icon="heroicon-m-arrow-right" class="size-4" />
+                    Aktifkan sekarang
                 </button>
                 <span x-text="pesan" class="ms-3 text-sm text-danger-600" aria-live="polite"></span>
             </p>

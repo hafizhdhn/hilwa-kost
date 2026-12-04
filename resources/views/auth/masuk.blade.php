@@ -30,9 +30,7 @@
         </label>
         <a href="{{ route('password.request') }}" class="text-sm font-semibold text-emas-700 hover:underline">Lupa kata sandi?</a>
     </div>
-    <button type="submit" class="tombol-utama w-full">Masuk
-        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>
-    </button>
+    <button type="submit" class="tombol-utama w-full">Masuk</button>
 </form>
 
 @if (config('hilwa.demo'))
@@ -52,3 +50,8 @@ document.querySelectorAll('[data-lihat-sandi]').forEach(function (b) {
 });
 </script>
 @endsection
+@if (! $errors->any() && ! session('status'))
+@section('onboarding')
+@include('partials.pembuka')
+@endsection
+@endif

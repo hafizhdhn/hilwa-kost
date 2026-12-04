@@ -43,7 +43,7 @@
                             'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition',
                             'bg-primary-50 text-primary-700 ring-primary-600' => $this->kelompok === $k,
                             'bg-white text-gray-700 ring-gray-200 hover:bg-gray-50' => $this->kelompok !== $k,
-                        ])>@if ($this->kelompok === $k)<x-filament::icon icon="heroicon-m-check" class="size-4" />@endif{{ $k === 'tanpa' ? 'Tanpa' : $label }}</button>
+                        ])>{{ $k === 'tanpa' ? 'Tanpa' : $label }}</button>
                     @endforeach
                 </div>
                 <p class="mt-5 text-sm font-medium text-gray-700">Isi</p>

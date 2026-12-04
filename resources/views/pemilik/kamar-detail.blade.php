@@ -4,16 +4,14 @@
 @php($F = \App\Support\Format::class)
 @php($foto = \App\Filament\Resources\Kamar\KamarResource::urlFoto($unit->foto_path))
 @php($kembali = route('pemilik.kamar', ['jenis' => $unit->property->jenis]))
-<a href="{{ $kembali }}" class="inline-flex min-h-12 items-center gap-2 font-semibold text-emas-700 lg:hidden">
-    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg> Kembali
+<a href="{{ $kembali }}" class="inline-flex min-h-12 items-center gap-2 font-semibold text-emas-700 lg:hidden">Kembali
 </a>
 <div class="mt-2 flex flex-wrap items-start justify-between gap-4 lg:mt-0">
     <div>
         <h1 class="font-serif text-3xl font-semibold lg:text-4xl">{{ $unit->namaLengkap() }}</h1>
         <p class="mt-1 text-lg text-redup">{{ $unit->property->nama }}{{ $unit->lantai ? ', Lantai '.$unit->lantai : '' }}</p>
     </div>
-    <a href="{{ $kembali }}" class="tombol-garis hidden min-h-[3.25rem] lg:inline-flex">
-        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg> Kembali ke Kamar
+    <a href="{{ $kembali }}" class="tombol-garis hidden min-h-[3.25rem] lg:inline-flex">Kembali ke Kamar
     </a>
 </div>
 

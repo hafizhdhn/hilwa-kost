@@ -83,3 +83,50 @@
 @utility lencana-abu {
     @apply lencana bg-garis text-redup;
 }
+
+/* U00 Onboarding (pembuka): hanya tampil saat <html class="onb">. Gerak diatur resources/js/pembuka.js. */
+.pembuka { display: none; }
+html.onb .pembuka { display: block; position: fixed; inset: 0; z-index: 60; overflow: hidden; color: #fff; }
+html.onb [data-onb] { opacity: 0; }
+html.onb body { overflow: hidden; }
+.pembuka-latar, .pembuka-isi { position: absolute; inset: 0; }
+.pembuka-latar { background: var(--color-teal-950); }
+.pembuka-latar > span { position: absolute; border-radius: 9999px; pointer-events: none; }
+.pembuka-cahaya-teal { left: 8%; right: 8%; bottom: -78%; height: 100%; background: radial-gradient(closest-side, rgb(21 80 80 / 0.55), transparent); }
+.pembuka-cahaya-emas { right: -11%; top: -31%; width: 44vw; aspect-ratio: 1; background: radial-gradient(closest-side, rgb(169 133 82 / 0.22), transparent); }
+.pembuka-terang { inset: -20% -10%; background: radial-gradient(closest-side, rgb(21 80 80 / 0.9), rgb(12 58 58 / 0.6) 60%, transparent); opacity: 0; }
+.pembuka-brand { position: absolute; left: 56px; top: 30px; }
+.pembuka-meta { position: absolute; right: 191px; top: 50px; font-size: 0.75rem; color: rgb(255 255 255 / 0.75); }
+.pembuka-lewati {
+    position: absolute; right: 56px; top: 37px; z-index: 2; min-height: 2.625rem; padding-inline: 1.0625rem; border-radius: 9999px;
+    border: 1px solid var(--color-emas-300); color: var(--color-emas-300); font-size: 0.875rem; font-weight: 600; background: transparent; cursor: pointer;
+}
+.pembuka-lewati:hover { background: rgb(211 181 135 / 0.12); }
+.pembuka-bar { position: absolute; left: 50%; top: 50%; width: 160px; height: 8px; margin: -4px 0 0 -80px; border-radius: 9999px; background: rgb(255 255 255 / 0.12); }
+.pembuka-bar-isi { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; border-radius: 9999px; background: var(--color-emas-300); }
+.pembuka-kata { position: absolute; left: 50%; top: calc(50% + 20px); width: 300px; margin-left: -150px; text-align: center; font-size: 0.75rem; color: rgb(255 255 255 / 0.8); }
+.pembuka-angka { position: absolute; left: 40px; bottom: 40px; display: flex; font-size: 180px; line-height: 200px; height: 200px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pembuka-digit { display: block; width: 0.62em; height: 200px; overflow: hidden; text-align: center; }
+.pembuka-kolom { display: flex; flex-direction: column; }
+.pembuka-kolom > span { display: block; height: 200px; }
+.pembuka-ticker { position: absolute; left: 0; right: 0; bottom: 56px; display: flex; justify-content: center; gap: 48px; white-space: nowrap; font-size: 0.75rem; color: rgb(255 255 255 / 0.7); }
+.pembuka-caption { position: absolute; right: 56px; bottom: 56px; font-size: 0.8125rem; color: rgb(255 255 255 / 0.7); }
+.pembuka-tirai { position: absolute; left: 50%; top: 50%; width: 160px; height: 8px; margin: -4px 0 0 -80px; border-radius: 9999px; background: var(--color-emas-300); opacity: 0; }
+.pembuka-nama { position: absolute; left: 50%; top: 50%; width: min(640px, 92vw); transform: translate(-50%, -50%); text-align: center; color: var(--color-teal-950); }
+.pembuka-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.18em; opacity: 0; }
+.pembuka-teks { overflow: hidden; height: 7rem; margin-top: 4px; }
+.pembuka-teks > span { display: block; font-family: var(--font-serif); font-weight: 600; font-size: 6rem; line-height: 7rem; transform: translateY(100%); }
+.pembuka-mark { position: absolute; left: 50%; top: 50%; width: 112px; height: 112px; margin: -56px 0 0 -56px; transform: scale(0.2143); opacity: 0; transform-origin: center; }
+.pembuka-brand, .pembuka-meta, .pembuka-lewati, .pembuka-kata, .pembuka-ticker, .pembuka-caption { opacity: 0; }
+
+@media (max-width: 1023px) {
+    .pembuka-meta, .pembuka-ticker { display: none; }
+    .pembuka-brand { left: 24px; top: 28px; }
+    .pembuka-lewati { right: 24px; top: 30px; }
+    .pembuka-angka { left: 20px; bottom: 24px; font-size: 96px; line-height: 104px; height: 104px; }
+    .pembuka-digit, .pembuka-kolom > span { height: 104px; }
+    .pembuka-caption { left: 24px; right: 24px; bottom: 144px; }
+    .pembuka-teks { height: 4rem; }
+    .pembuka-teks > span { font-size: 3.25rem; line-height: 4rem; }
+    .pembuka-cahaya-emas { width: 90vw; }
+}

@@ -74,7 +74,7 @@ class Notifikasi extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('semuaDibaca')->label('Tandai semua dibaca')->icon(Heroicon::OutlinedCheck)->color('gray')->outlined()
+            Action::make('semuaDibaca')->label('Tandai semua dibaca')->color('gray')->outlined()
                 ->visible(fn () => auth()->user()->unreadNotifications()->exists())
                 ->action(fn () => auth()->user()->unreadNotifications()->update(['read_at' => now()])),
         ];

@@ -8,7 +8,6 @@ use App\Services\KodeGenerator;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
-use Filament\Support\Icons\Heroicon;
 
 class BuatPengeluaran extends CreateRecord
 {
@@ -27,7 +26,7 @@ class BuatPengeluaran extends CreateRecord
 
     protected function getCreateFormAction(): Action
     {
-        return parent::getCreateFormAction()->label('4. Simpan pengeluaran')->icon(Heroicon::OutlinedCheck);
+        return parent::getCreateFormAction()->label('4. Simpan pengeluaran');
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array

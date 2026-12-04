@@ -15,7 +15,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -120,7 +119,7 @@ class PengaturanPengingat extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('kirimTes')->label('Kirim Tes')->icon(Heroicon::OutlinedArrowRight)->color('gray')->outlined()
+            Action::make('kirimTes')->label('Kirim Tes')->color('gray')->outlined()
                 ->modalHeading('Kirim tes pengingat')->modalWidth('md')->modalSubmitActionLabel('Kirim tes')
                 ->modalDescription('Pesan contoh dikirim sekarang memakai template yang tersimpan.')
                 ->schema([
@@ -138,7 +137,7 @@ class PengaturanPengingat extends Page
                         Notification::make()->danger()->title('Tes gagal dikirim')->body(mb_substr($e->getMessage(), 0, 300))->send();
                     }
                 }),
-            Action::make('simpan')->label('Simpan')->icon(Heroicon::OutlinedCheck)->action(fn () => $this->simpan()),
+            Action::make('simpan')->label('Simpan')->action(fn () => $this->simpan()),
         ];
     }
 

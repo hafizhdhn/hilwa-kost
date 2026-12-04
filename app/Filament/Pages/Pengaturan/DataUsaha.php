@@ -142,7 +142,7 @@ class DataUsaha extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('simpan')->label('Simpan')->icon(Heroicon::OutlinedCheck)->action('simpan')->keyBindings(['mod+s']),
+            Action::make('simpan')->label('Simpan')->action('simpan')->keyBindings(['mod+s']),
         ];
     }
 

@@ -96,7 +96,7 @@ class LogPengingat extends Page implements HasTable
 
     public function kirimUlangGagalAction(): Action
     {
-        return Action::make('kirimUlangGagal')->label('Kirim ulang yang gagal')->icon(Heroicon::OutlinedArrowRight)
+        return Action::make('kirimUlangGagal')->label('Kirim ulang yang gagal')
             ->visible(fn () => $this->jumlahGagal() > 0)
             ->requiresConfirmation()->modalHeading('Kirim ulang semua yang gagal?')
             ->modalDescription(fn () => $this->jumlahGagal().' pengingat gagal dalam 7 hari terakhir akan dikirim ulang.')

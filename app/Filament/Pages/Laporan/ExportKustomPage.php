@@ -234,7 +234,7 @@ class ExportKustomPage extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('simpan')->label('Simpan sebagai template')->icon(Heroicon::OutlinedCheck)->color('gray')->outlined()
+            Action::make('simpan')->label('Simpan sebagai template')->color('gray')->outlined()
                 ->modalHeading('Simpan sebagai template')->modalWidth('md')->modalSubmitActionLabel('Simpan')
                 ->modalDescription('Template menyimpan filter, kolom, urutan, dan pengelompokan. Periode aksi cepat dihitung ulang saat dipakai.')
                 ->schema([TextInput::make('nama')->label('Nama template')->required()->maxLength(80)->placeholder('Contoh: Bulanan untuk Mamah')])
