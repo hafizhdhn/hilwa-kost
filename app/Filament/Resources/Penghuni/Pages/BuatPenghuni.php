@@ -171,7 +171,7 @@ class BuatPenghuni extends CreateRecord
                         ->helperText(fn (Get $get) => ($h = (int) $get('../../harga')) ? Format::rupiah(JadwalTagihan::nominalCicilan($h)[$i]) : null))->all()),
             ]),
             Step::make('Konfirmasi')->icon('heroicon-o-check-circle')->schema([
-                Text::make(fn (Get $get) => new HtmlString($this->ringkasan($get))),
+                \Filament\Schemas\Components\Html::make(fn (Get $get) => new HtmlString($this->ringkasan($get))),
             ]),
         ];
     }
