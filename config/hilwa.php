@@ -19,6 +19,9 @@ return [
     // FR-25: endpoint cron dilindungi CRON_SECRET.
     'cron_secret' => env('CRON_SECRET'),
 
+    // Kunci bersama dengan proxy depan (header X-Hilwa-Depan). Kosong = backend boleh diakses langsung.
+    'kunci_depan' => env('HILWA_KUNCI_DEPAN'),
+
     // Pembuatan tagihan berikutnya sekian hari sebelum jatuh tempo.
     'buat_tagihan_hari_sebelum' => [
         'bulanan' => 35,

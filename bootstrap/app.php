@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\KonflikException;
+use App\Http\Middleware\AlamatDepan;
 use App\Http\Middleware\AlihkanPemilik;
 use App\Http\Middleware\HeaderKeamanan;
 use App\Http\Middleware\PastikanPeran;
@@ -19,8 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Vercel berada di depan aplikasi sebagai proxy HTTPS.
+        // Proxy HTTPS (Vercel atau Railway) berada di depan aplikasi.
         $middleware->trustProxies(at: '*');
+        $middleware->prepend(AlamatDepan::class);
         $middleware->append(HeaderKeamanan::class);
         $middleware->alias(['peran' => PastikanPeran::class]);
         // Pemilik yang membuka /pengurus dialihkan ke Mode Pemilik sebelum pemeriksaan akses panel (yang akan 403).
