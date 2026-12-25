@@ -188,23 +188,23 @@ final class BillingService
     /**
      * Pratinjau biaya sebelum disimpan: tagihan pertama dan berikutnya (FR-71, FR-72).
      *
+     * @param  iterable<Service>  $layananLain  layanan selain sewa AC
      * @return array{pertama: list<array{jenis: string, nama: string, jumlah: int}>, berikutnya: list<array{jenis: string, nama: string, jumlah: int}>, total_pertama: int, total_berikutnya: int}
      */
-    public function pratinjau(Unit $unit, CarbonImmutable $tanggal, int $orang = 1, ?int $hargaKhusus = null, bool $sewaAc = false): array
+    public function pratinjau(Unit $unit, CarbonImmutable $tanggal, int $orang = 1, ?int $hargaKhusus = null, bool $sewaAc = false, iterable $layananLain = []): array
     {
         $unit->loadMissing('property', 'type.riwayatHarga');
         $sewa = self::baris('sewa', $unit->property->siklus() === 'tahunan' ? 'Sewa kontrakan' : 'Sewa kamar', $hargaKhusus ?: $unit->hargaPada($tanggal, $orang));
         $pertama = $berikutnya = [$sewa];
-        if ($sewaAc) {
-            $ac = Service::sistem(Service::SEWA_AC);
-            $biaya = $ac->biayaPada($tanggal);
-            $bulanan = self::baris('layanan', $ac->namaKomponen('layanan'), $biaya['biaya_periode']);
+        foreach ([...($sewaAc ? [Service::sistem(Service::SEWA_AC)] : []), ...$layananLain] as $l) {
+            $biaya = $l->biayaPada($tanggal);
+            $bulanan = self::baris('layanan', $l->namaKomponen('layanan'), $biaya['biaya_periode']);
             $pertama[] = $bulanan;
             $berikutnya[] = $bulanan;
-            if ($unit->status_ac !== 'sewaan') {
-                $pertama[] = self::baris('biaya_awal', $ac->namaKomponen('biaya_awal'), $biaya['biaya_awal']);
+            if (! $l->isSewaAc() || $unit->status_ac !== 'sewaan') {
+                $pertama[] = self::baris('biaya_awal', $l->namaKomponen('biaya_awal'), $biaya['biaya_awal']);
             }
-            $pertama[] = self::baris('deposit', $ac->namaKomponen('deposit'), $biaya['deposit']);
+            $pertama[] = self::baris('deposit', $l->namaKomponen('deposit'), $biaya['deposit']);
         }
         $saring = fn (array $d) => array_values(array_filter($d, fn ($i) => $i['jumlah'] > 0));
         $pertama = $saring($pertama);

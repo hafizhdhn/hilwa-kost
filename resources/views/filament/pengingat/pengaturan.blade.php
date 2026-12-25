@@ -6,7 +6,7 @@
         <div class="grid gap-6 lg:col-span-2">
             <section class="hk-kartu" aria-labelledby="judul-penerima">
                 <h2 id="judul-penerima" class="hk-serif text-lg font-semibold">Penerima</h2>
-                <p class="text-sm text-gray-500">Centang kanal untuk tiap orang. Penghuni tidak menerima pengingat otomatis; ingatkan lewat tombol WA.</p>
+                <p class="text-sm text-gray-500">Centang kanal untuk tiap orang. Akun penghuni punya pengingat sendiri, dan pesan WA tetap dikirim lewat tombol.</p>
                 <div class="mt-4 overflow-x-auto rounded-xl ring-1 ring-gray-200">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 text-gray-600"><tr>
@@ -62,7 +62,7 @@
                 </div>
                 @php($bidang = $this->tabTemplate === 'wa'
                     ? [['templateWa', 'Isi pesan WA', 'wa', 'heroicon-o-chat-bubble-left-ellipsis', 'Pratinjau ke '.$nilai['nama']]]
-                    : [['templatePush', 'Pengingat sebelum jatuh tempo (H-1 bulan, H-5, H-1)', 'push', 'heroicon-o-bell', 'Pratinjau notifikasi'], ['templateTelat', 'Pengingat telat bayar', 'telat', 'heroicon-o-exclamation-triangle', 'Pratinjau notifikasi telat']])
+                    : [['templatePush', 'Pengingat sebelum jatuh tempo', 'push', 'heroicon-o-bell', 'Pratinjau notifikasi'], ['templateTelat', 'Pengingat telat bayar', 'telat', 'heroicon-o-exclamation-triangle', 'Pratinjau notifikasi telat']])
                 @foreach ($bidang as [$model, $label, $kunci, $ikon, $judulPratinjau])
                     <div class="mt-5" wire:key="tpl-{{ $model }}">
                         <label for="{{ $model }}" class="text-sm font-medium text-gray-700">{{ $label }}</label>
@@ -85,12 +85,12 @@
         <div class="grid gap-6">
             <section class="hk-kartu" aria-labelledby="judul-jadwal">
                 <h2 id="judul-jadwal" class="hk-serif text-lg font-semibold">Jadwal</h2>
-                <p class="text-sm text-gray-500">Tampilan saja</p>
+                <p class="text-sm text-gray-500">Ubah di <a href="/pengurus/parameter-kost" class="font-semibold text-primary-700 hover:underline">Parameter Kost</a></p>
                 <ul class="mt-4 divide-y divide-gray-100 rounded-xl ring-1 ring-gray-200">
                     @foreach ([
-                        ['heroicon-o-building-office-2', 'Kost', 'H-5 dan H-1 sebelum jatuh tempo'],
-                        ['heroicon-o-home', 'Kontrakan, termasuk tiap cicilan', 'H-1 bulan, H-5, dan H-1 sebelum jatuh tempo'],
-                        ['heroicon-o-clock', 'Jika belum bayar', 'Diulang tiap '.$interval.' hari sampai lunas'],
+                        ['heroicon-o-building-office-2', 'Kost', $jadwal['pengingat_kost'].' sebelum jatuh tempo'],
+                        ['heroicon-o-home', 'Kontrakan, termasuk tiap cicilan', $jadwal['pengingat_kontrakan'].' sebelum jatuh tempo'],
+                        ['heroicon-o-clock', 'Jika belum bayar', $jadwal['interval_telat_hari']],
                     ] as [$ikon, $judul, $ket])
                         <li class="flex items-start gap-3 px-4 py-3">
                             <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-700"><x-filament::icon :icon="$ikon" class="size-5" /></span>

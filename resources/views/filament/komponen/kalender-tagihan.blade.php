@@ -36,7 +36,7 @@
                                 <div class="grid gap-1">
                                     @foreach ($isi as $b)
                                         @php($st = $b->statusTampil($hariIni))
-                                        @php($label = $b->lease->unit->nomor.' '.explode(' ', $b->lease->penanggungJawab?->nama ?? '-')[0].($b->cicilan_ke ? ' '.$b->cicilan_ke.'/4' : ''))
+                                        @php($label = $b->lease->unit->nomor.' '.explode(' ', $b->lease->penanggungJawab?->nama ?? '-')[0].($b->cicilan_ke ? ' '.$b->cicilan_ke.'/'.$b->lease->cicilan_jumlah : ''))
                                         @php($judul = $b->lease->unit->namaLengkap().', '.($b->lease->penanggungJawab?->nama ?? '-').', sisa '.$F::rupiah($b->sisa()).', '.(\App\Models\Bill::STATUS[$st] ?? $st))
                                         @if (in_array($b->status, \App\Models\Bill::BELUM_LUNAS, true) && auth()->user()->isPengurus())
                                             <button type="button" wire:click="mountAction('bayar', { kode: '{{ $b->kode }}' })" title="{{ $judul }}. Klik untuk catat pembayaran."

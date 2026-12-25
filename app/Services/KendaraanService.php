@@ -34,6 +34,23 @@ final class KendaraanService
         });
     }
 
+    /**
+     * Menyamakan daftar kendaraan dengan isian: yang ber-id diubah, yang baru ditambah, yang tidak ada lagi dihapus.
+     *
+     * @param  list<array<string, mixed>>  $daftar
+     */
+    public static function simpanSemua(Tenant $tenant, array $daftar, ?User $oleh): void
+    {
+        DB::transaction(function () use ($tenant, $daftar, $oleh) {
+            $lama = $tenant->vehicles()->get()->keyBy('id');
+            foreach ($daftar as $k) {
+                $ada = $lama->pull((int) ($k['id'] ?? 0));
+                $ada ? self::ubah($ada, $k) : self::tambah($tenant, [$k], $oleh);
+            }
+            $lama->each(fn (Vehicle $v) => self::hapus($v, $oleh));
+        });
+    }
+
     private static function periksa(array $k, string $awalan = ''): array
     {
         $jenis = $k['jenis'] ?? null;

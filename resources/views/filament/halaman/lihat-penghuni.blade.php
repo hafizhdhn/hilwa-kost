@@ -47,56 +47,136 @@
     </nav>
 
     {{-- Profil --}}
-    <div x-show="tab === 'profil'" role="tabpanel" class="grid gap-6 xl:grid-cols-2">
+    <div x-show="tab === 'profil'" role="tabpanel" class="grid items-start gap-6 xl:grid-cols-3">
+        <div class="grid gap-6 xl:col-span-2">
         <section class="hk-kartu">
-            <p class="hk-label">Data diri</p>
-            <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
-                <div class="col-span-2 sm:col-span-1"><dt class="text-gray-500">NIK</dt>
-                    <dd class="flex items-center gap-3 font-semibold tabular-nums">
-                        {{ $nikTerlihat ? ($t->nik ?: '-') : $F::samarkanNik($t->nik) }}
-                        @if ($t->nik)
-                            @if ($nikTerlihat)
-                                <button type="button" wire:click="sembunyikanNik" class="text-sm font-semibold text-primary-700 hover:underline">Sembunyikan</button>
-                            @else
-                                {{ $this->tampilkanNikAction }}
-                            @endif
-                        @endif
-                    </dd></div>
-                <div class="col-span-2 sm:col-span-1"><dt class="text-gray-500">No. KK</dt><dd class="font-semibold tabular-nums">{{ $nikTerlihat ? ($t->no_kk ?: '-') : $F::samarkanNik($t->no_kk) }}</dd></div>
-                <div><dt class="text-gray-500">Tempat, tanggal lahir</dt><dd class="font-semibold">{{ $t->tempat_lahir ?: '-' }}{{ $t->tanggal_lahir ? ', '.$F::tanggal($t->tanggal_lahir) : '' }}</dd></div>
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="hk-judul">Data diri</h2>
+                @if ($t->nik)
+                    @if ($nikTerlihat)
+                        <button type="button" wire:click="sembunyikanNik" class="min-h-11 text-sm font-semibold text-primary-700 hover:underline">Sembunyikan</button>
+                    @else
+                        {{ $this->tampilkanNikAction }}
+                    @endif
+                @endif
+            </div>
+            <dl class="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+                <div><dt class="text-gray-500">NIK</dt><dd class="font-semibold tabular-nums">{{ $nikTerlihat ? ($t->nik ?: '-') : $F::samarkanNik($t->nik) }}</dd></div>
+                <div><dt class="text-gray-500">No. KK</dt><dd class="font-semibold tabular-nums">{{ $nikTerlihat ? ($t->no_kk ?: '-') : $F::samarkanNik($t->no_kk) }}</dd></div>
+                <div><dt class="text-gray-500">Tempat, tanggal lahir</dt><dd class="font-semibold">{{ implode(', ', array_filter([$t->tempat_lahir, $t->tanggal_lahir ? $F::tanggal($t->tanggal_lahir) : null])) ?: '-' }}</dd></div>
                 <div><dt class="text-gray-500">Jenis kelamin</dt><dd class="font-semibold">{{ ['L' => 'Laki-laki', 'P' => 'Perempuan'][$t->jenis_kelamin] ?? '-' }}</dd></div>
                 <div><dt class="text-gray-500">Pekerjaan</dt><dd class="font-semibold">{{ $t->pekerjaan ?: '-' }}</dd></div>
-                <div><dt class="text-gray-500">Persetujuan data</dt><dd class="font-semibold">{{ $t->persetujuan_at ? $F::tanggal($t->persetujuan_at) : 'Belum' }}</dd></div>
-                <div class="col-span-2"><dt class="text-gray-500">Alamat asal</dt><dd class="whitespace-pre-line font-semibold">{{ $t->alamat_asal ?: '-' }}</dd></div>
-                <div class="col-span-2"><dt class="text-gray-500">Kontak darurat</dt><dd class="font-semibold">
-                    {{ $t->labelKontakDarurat() }}
-                    @if (! empty($kd['no_hp']))
-                        <a href="{{ \App\Support\NomorWa::tautan(\App\Support\NomorWa::normalisasi($kd['no_hp']), '') }}" target="_blank" rel="noopener" class="ml-2 text-sm text-primary-700 hover:underline">WhatsApp</a>
-                    @endif
-                </dd></div>
+                <div><dt class="text-gray-500">Data disimpan sampai</dt><dd class="font-semibold">{{ $t->simpan_sampai ? $F::tanggal($t->simpan_sampai) : 'Selama masih tinggal' }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-gray-500">Alamat asal</dt><dd class="whitespace-pre-line font-semibold">{{ $t->alamat_asal ?: '-' }}</dd></div>
                 @if ($t->catatan)
-                    <div class="col-span-2"><dt class="text-gray-500">Catatan</dt><dd class="whitespace-pre-line">{{ $t->catatan }}</dd></div>
+                    <div class="sm:col-span-2"><dt class="text-gray-500">Catatan</dt><dd class="whitespace-pre-line">{{ $t->catatan }}</dd></div>
                 @endif
-                <div class="col-span-2"><dt class="text-gray-500">Data disimpan sampai</dt><dd class="font-semibold">{{ $t->simpan_sampai ? $F::tanggal($t->simpan_sampai) : 'Selama masih tinggal' }}</dd></div>
             </dl>
+        </section>
+
+        <section class="hk-kartu">
+            <h2 class="hk-judul">Kontak darurat</h2>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm">
+                <p class="font-semibold text-gray-950">{{ $t->labelKontakDarurat() }}</p>
+                @if (! empty($kd['no_hp']) && ($hpDarurat = \App\Support\NomorWa::normalisasi($kd['no_hp'])))
+                    <a href="{{ \App\Support\NomorWa::tautan($hpDarurat, '') }}" target="_blank" rel="noopener noreferrer" class="hk-tombol-garis">WhatsApp</a>
+                @endif
+            </div>
+        </section>
+
+        <section class="hk-kartu">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="hk-judul">Kendaraan</h2>
+                @if ($bolehUbah){{ $this->kendaraanAction }}@endif
+            </div>
+            <ul class="mt-3 divide-y divide-gray-100 text-sm">
+                @forelse ($t->vehicles as $v)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <span><span class="block font-semibold text-gray-950">{{ $v->merek_tipe ?: \App\Models\Vehicle::JENIS[$v->jenis] }}</span>
+                            <span class="text-gray-500">{{ implode(', ', array_filter([\App\Models\Vehicle::JENIS[$v->jenis], $v->warna, $v->catatan])) }}</span></span>
+                        <span class="font-semibold tabular-nums text-gray-950">{{ $v->nomor_polisi ?: 'Tanpa nomor polisi' }}</span>
+                    </li>
+                @empty
+                    <li class="py-3 text-gray-500">Belum ada kendaraan yang dicatat.</li>
+                @endforelse
+            </ul>
+        </section>
+        </div>
+
+        <div class="grid gap-6">
+        <section class="hk-kartu">
+            <h2 class="hk-judul">Akun penghuni</h2>
+            @if ($akun)
+                @php($sa = $akun->statusAkun())
+                <dl class="mt-4 grid gap-3 text-sm">
+                    <x-hk.baris label="Status"><x-filament::badge :color="['aktif' => 'success', 'menunggu' => 'warning'][$sa] ?? 'gray'">{{ ucfirst($sa) }}</x-filament::badge></x-hk.baris>
+                    <x-hk.baris label="Masuk pakai" :nilai="'Nomor HP '.$F::hpLokal($t->no_hp)" />
+                    <x-hk.baris label="Login terakhir" :nilai="$akun->login_terakhir_at ? $F::waktu($akun->login_terakhir_at) : 'Belum pernah'" />
+                    @if ($sa === 'nonaktif' && $akun->alasan_nonaktif)<x-hk.baris label="Alasan" :nilai="$akun->alasan_nonaktif" />@endif
+                </dl>
+                @if ($bolehUbah)
+                    <div class="mt-5 flex flex-wrap gap-3">
+                        @if ($sa === 'menunggu'){{ $this->kirimUlangAction }}@endif
+                        @if ($sa === 'aktif'){{ $this->aturUlangAction }}@endif
+                        @if ($sa !== 'nonaktif'){{ $this->nonaktifkanAkunAction }}@elseif ($occ){{ $this->aktifkanAkunAction }}@endif
+                    </div>
+                @endif
+            @else
+                <p class="mt-3 text-sm text-gray-500">{{ $occ ? 'Belum punya akun. Dengan akun, penghuni bisa melihat tagihan dan tanggal pembayarannya sendiri.' : 'Tidak punya akun.' }}</p>
+                @if ($bolehUbah && $occ)<div class="mt-4">{{ $this->buatAkunAction }}</div>@endif
+            @endif
         </section>
 
         @if ($lease)
             <section class="hk-kartu">
-                <p class="hk-label">Sewa aktif</p>
-                <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
-                    <div><dt class="text-gray-500">Siklus</dt><dd class="font-semibold">{{ $lease->labelSiklus() }}</dd></div>
-                    <div><dt class="text-gray-500">Harga</dt><dd class="font-semibold">{{ $F::rupiah($lease->harga) }}</dd></div>
-                    <div><dt class="text-gray-500">Mulai sewa</dt><dd class="font-semibold">{{ $F::tanggal($lease->mulai) }}</dd></div>
-                    <div><dt class="text-gray-500">Jatuh tempo tiap</dt><dd class="font-semibold">tanggal {{ $lease->tanggal_jatuh_tempo->day }}</dd></div>
-                    <div><dt class="text-gray-500">Penanggung jawab</dt><dd class="font-semibold">{{ $lease->penanggungJawab?->nama ?? '-' }}</dd></div>
-                    <div><dt class="text-gray-500">Deposit</dt><dd class="font-semibold">{{ $lease->deposit_jumlah ? $F::rupiah($lease->deposit_jumlah) : '-' }}</dd></div>
-                    @if ($lease->isTahunan())
-                        <div><dt class="text-gray-500">Cara bayar</dt><dd class="font-semibold">{{ \App\Models\Lease::CARA_BAYAR[$lease->cara_bayar] ?? '-' }}</dd></div>
-                    @endif
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="hk-judul">Sewa aktif</h2>
+                    @if ($bolehUbah){{ $this->ubahHargaAction }}@endif
+                </div>
+                <dl class="mt-4 grid gap-3 text-sm">
+                    <x-hk.baris label="Harga sewa" :nilai="$F::rupiah($lease->hargaSekarang()).' '.$occ->unit->property->labelHarga()" />
+                    @if ($lease->pakaiHargaKhusus(\Carbon\CarbonImmutable::today('Asia/Jakarta')))<x-hk.baris label="Keterangan" nilai="Harga khusus" />@endif
+                    <x-hk.baris label="Siklus" :nilai="$lease->labelSiklus()" />
+                    <x-hk.baris label="Mulai sewa" :nilai="$F::tanggal($lease->mulai)" />
+                    <x-hk.baris label="Jatuh tempo tiap" :nilai="'Tanggal '.$lease->tanggal_jatuh_tempo->day" />
+                    <x-hk.baris label="Penanggung jawab" :nilai="$lease->penanggungJawab?->nama ?? '-'" />
+                    @if ($lease->isTahunan())<x-hk.baris label="Cara bayar" :nilai="\App\Models\Lease::CARA_BAYAR[$lease->cara_bayar] ?? '-'" />@endif
                 </dl>
             </section>
+
+            @if ($pj)
+                <section class="hk-kartu">
+                    <h2 class="hk-judul">Deposit dan layanan</h2>
+                    <dl class="mt-4 grid gap-3 text-sm">
+                        @forelse ($lease->deposits as $d)
+                            @php($sd = $d->status())
+                            <x-hk.baris :label="$d->nama()"><span class="flex flex-wrap items-center justify-end gap-2">{{ $F::rupiah($d->jumlah) }}<x-filament::badge :color="$L::WARNA_DEPOSIT[$sd]">{{ \App\Models\Deposit::STATUS[$sd] }}</x-filament::badge></span></x-hk.baris>
+                        @empty
+                            <x-hk.baris label="Deposit" nilai="Tanpa deposit" />
+                        @endforelse
+                        @unless ($lease->isTahunan())
+                            <x-hk.baris label="Sewa AC" :nilai="$sewaAc ? 'Aktif sejak '.$F::tanggal($sewaAc->mulai_periode) : ($occ->unit->status_ac === 'bawaan' ? 'Tidak perlu, AC bawaan kost' : ($occ->unit->status_ac === 'penghuni' ? 'Memakai AC sendiri' : 'Tidak ada'))" />
+                        @endunless
+                        @foreach ($layananLain as $ls)<x-hk.baris :label="$ls->service->nama" :nilai="'Aktif sejak '.$F::tanggal($ls->mulai_periode)" />@endforeach
+                    </dl>
+                    @if ($bolehUbah && ($bisaTambahAc || $bisaTambahLayanan))
+                        <div class="mt-4 flex flex-wrap gap-3">
+                            @if ($bisaTambahAc){{ $this->tambahAcAction }}@endif
+                            @if ($bisaTambahLayanan){{ $this->tambahLayananAction }}@endif
+                        </div>
+                    @endif
+                </section>
+            @endif
+
+            <x-hk.listrik :unit="$occ->unit"><x-slot:aksi>@if ($bolehUbah){{ $this->tokenAction }}@endif</x-slot:aksi></x-hk.listrik>
         @endif
+
+        <section class="hk-kartu">
+            <h2 class="hk-judul">Persetujuan data</h2>
+            <p class="mt-3 text-sm text-gray-700">{{ $t->persetujuan_at ? 'Disetujui '.$F::tanggal($t->persetujuan_at).'.' : 'Belum ada persetujuan.' }}</p>
+            <a href="/formulir-persetujuan" target="_blank" rel="noopener" class="hk-tombol-garis mt-4">Lihat formulir</a>
+        </section>
+        </div>
     </div>
 
     {{-- Dokumen --}}
@@ -250,7 +330,7 @@
                 <ul class="mt-3 divide-y divide-gray-100 text-sm">
                     @forelse ($pengingat as $r)
                         <li class="flex flex-wrap justify-between gap-2 py-2.5">
-                            <span><span class="font-semibold">{{ \App\Support\JadwalPengingat::LABEL[$r->jenis] ?? $r->jenis }}{{ $r->hari_telat ? ' ('.$r->hari_telat.' hari)' : '' }}</span>
+                            <span><span class="font-semibold">{{ \App\Support\JadwalPengingat::label($r->jenis, (int) $r->hari) }}</span>
                                 <span class="block text-gray-500">{{ $r->bill->labelPeriode() }}, ke {{ $r->user?->nama ?? '-' }} lewat {{ \App\Models\ReminderLog::KANAL[$r->kanal] ?? $r->kanal }}</span></span>
                             <span class="text-right"><x-filament::badge :color="['terkirim' => 'success', 'gagal' => 'danger', 'terjadwal' => 'warning'][$r->status] ?? 'gray'">{{ \App\Models\ReminderLog::STATUS[$r->status] ?? $r->status }}</x-filament::badge>
                                 <span class="block text-xs text-gray-500">{{ $F::tanggal($r->tanggal) }}</span></span>

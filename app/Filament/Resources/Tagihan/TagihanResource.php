@@ -116,7 +116,7 @@ class TagihanResource extends Resource
                     ->color(fn ($state) => Lencana::WARNA_TAGIHAN[$state] ?? 'gray'),
                 TextColumn::make('pengingat')->label('Pengingat')->badge()->color('success')
                     ->state(fn (Bill $record) => $record->reminderLogs
-                        ->map(fn ($l) => (JadwalPengingat::LABEL[$l->jenis] ?? $l->jenis).($l->jenis === 'telat' ? '+'.$l->hari_telat : ''))
+                        ->map(fn ($l) => JadwalPengingat::label($l->jenis, (int) $l->hari))
                         ->unique()->values()->all())
                     ->placeholder('-')
                     ->description(fn (Bill $record) => 'WA: '.($record->wa_click_logs_max_created_at ? Format::tanggal($record->wa_click_logs_max_created_at) : (in_array($record->status, Bill::BELUM_LUNAS, true) ? 'belum' : 'tidak perlu'))),
@@ -257,7 +257,7 @@ class TagihanResource extends Resource
 
                             return;
                         }
-                        $nilai = (int) round($b->lease->harga * ((int) $state) / 100);
+                        $nilai = (int) round($b->lease->hargaPada($b->periode_mulai) * ((int) $state) / 100);
                         $set('beberapa', $nilai > $b->sisa());
                         $set('jumlah', min($nilai, self::sisaBerjalan($b)));
                     }),
@@ -306,15 +306,16 @@ class TagihanResource extends Resource
         $lease = $b->lease;
         $progres = '';
         if ($b->cicilan_ke) {
-            $lunas = Bill::query()->where('lease_id', $lease->id)->where('periode_mulai', $b->periode_mulai)->where('status', 'lunas')->count();
-            $progres = '<div class="mt-3 h-2 overflow-hidden rounded-full bg-gray-200"><span class="block h-full rounded-full bg-primary-600" style="width:'.($lunas * 25).'%"></span></div>'
-                .'<p class="mt-2 text-sm text-gray-500">'.$lunas.' dari 4 cicilan lunas</p>';
+            $cicilan = Bill::query()->where('lease_id', $lease->id)->where('periode_mulai', $b->periode_mulai)->where('status', '!=', 'dibatalkan')->pluck('status');
+            $lunas = $cicilan->filter(fn ($st) => $st === 'lunas')->count();
+            $progres = '<div class="mt-3 h-2 overflow-hidden rounded-full bg-gray-200"><span class="block h-full rounded-full bg-primary-600" style="width:'.round($lunas / max(1, $cicilan->count()) * 100).'%"></span></div>'
+                .'<p class="mt-2 text-sm text-gray-500">'.$lunas.' dari '.$cicilan->count().' cicilan lunas</p>';
         }
         $sewa = $lease->isTahunan() ? ', sewa '.Format::tanggal($b->periode_mulai).' sampai '.Format::tanggal($b->periode_selesai) : '';
 
         return new HtmlString('<div class="rounded-xl bg-gray-50 p-4 ring-1 ring-gray-200">'
             .'<p class="text-sm text-gray-500">Tagihan '.e($b->kode).'</p>'
-            .'<p class="font-semibold text-gray-950">'.e(($b->cicilan_ke ? 'Cicilan '.$b->cicilan_ke.'/4' : $b->labelPeriode()).$sewa).'</p>'
+            .'<p class="font-semibold text-gray-950">'.e($b->labelPeriode().$sewa).'</p>'
             .$progres
             .'<p class="mt-2 flex flex-wrap justify-between gap-2 text-sm"><span>Jatuh tempo '.e(Format::tanggal($b->jatuh_tempo)).'</span><span class="font-semibold">Sisa '.e(Format::rupiah($b->sisa())).'</span></p>'
             .'</div>');
@@ -326,7 +327,7 @@ class TagihanResource extends Resource
             ->modalHeading(fn (Bill $record) => 'Tagihan '.$record->kode)
             ->modalDescription(fn (Bill $record) => $record->lease->unit->namaLengkap().', '.($record->lease->penanggungJawab?->nama ?? '-').', '.$record->labelPeriode())
             ->modalContent(fn (Bill $record) => view('filament.komponen.detail-tagihan', [
-                'b' => $record->load(['payments.attachments', 'payments.pencatat', 'reminderLogs.user', 'waClickLogs.user']),
+                'b' => $record->load(['items', 'payments.attachments', 'payments.pencatat', 'reminderLogs.user', 'waClickLogs.user']),
             ]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')

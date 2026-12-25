@@ -3,8 +3,8 @@
 namespace App\Filament\Pages\Pengaturan;
 
 use App\Exceptions\KonflikException;
-use App\Models\Setting;
 use App\Models\Tenant;
+use App\Services\ParameterService;
 use App\Services\RetentionService;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
@@ -62,7 +62,7 @@ class Privasi extends Page
         $hari = CarbonImmutable::today('Asia/Jakarta');
 
         return self::masihAdaData(Tenant::query())
-            ->whereDate('simpan_sampai', '<=', $hari->addDays(30)->toDateString())
+            ->whereDate('simpan_sampai', '<=', $hari->addDays(ParameterService::ambil(ParameterService::PERINGATAN_HAPUS))->toDateString())
             ->withCount(['documents' => fn ($d) => $d->where('status', '!=', 'dihapus')])
             ->orderBy('simpan_sampai')->get();
     }
@@ -158,7 +158,8 @@ class Privasi extends Page
     protected function getViewData(): array
     {
         return [
-            'tahun' => (int) Setting::ambil('masa_simpan_tahun', 2),
+            'tahun' => ParameterService::ambil(ParameterService::MASA_SIMPAN),
+            'peringatan' => ParameterService::ambil(ParameterService::PERINGATAN_HAPUS),
             'diperpanjang' => $this->diperpanjang(),
             'akanDihapus' => $this->akanDihapus(),
             'opsi' => $this->opsiPenghuni(),

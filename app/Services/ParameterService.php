@@ -109,7 +109,9 @@ final class ParameterService
             return $t ? implode(', ', $t).(count($t) > 1 ? ', dan ' : ' dan ').$akhir : (string) $akhir;
         }
 
-        return ($d['awalan'] ?? '').$nilai.(str_starts_with($d['akhiran'], '%') ? '' : ' ').$d['akhiran'];
+        $rata = $kunci === self::CICILAN_JUMLAH && 100 % (int) $nilai === 0 ? ', masing-masing '.intdiv(100, (int) $nilai).'%' : '';
+
+        return ($d['awalan'] ?? '').$nilai.(str_starts_with($d['akhiran'], '%') ? '' : ' ').$d['akhiran'].$rata;
     }
 
     public static function labelPilihan(int|string $pilihan): string

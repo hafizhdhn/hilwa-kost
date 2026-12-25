@@ -3,14 +3,23 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\Penghuni\PenghuniResource;
+use App\Filament\Support\FormDeposit;
+use App\Filament\Support\Jalankan;
+use App\Filament\Support\Lencana;
 use App\Models\Bill;
+use App\Models\Deposit;
 use App\Models\Occupancy;
 use App\Models\Property;
 use App\Models\Tenant;
 use App\Models\Unit;
+use App\Services\DepositService;
 use App\Support\Format;
+use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\View;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -20,11 +29,16 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Url;
 
 /** P10 Riwayat penghuni (FR-33): semua orang yang pernah tinggal, baca saja (BR-20). */
 class RiwayatPenghuni extends Page implements HasTable
 {
     use InteractsWithTable;
+
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     protected string $view = 'filament.halaman.tabel';
 
@@ -52,7 +66,7 @@ class RiwayatPenghuni extends Page implements HasTable
         return $table
             ->query(fn () => Tenant::query()
                 ->whereHas('occupancies')
-                ->with(['occupancyTerakhir.unit.property', 'occupancyTerakhir.lease.bills' => fn ($b) => $b->whereIn('status', Bill::BELUM_LUNAS)])
+                ->with(['occupancyTerakhir.unit.property', 'deposits.leaseService.service', 'deposits.lease', 'occupancyTerakhir.lease.bills' => fn ($b) => $b->whereIn('status', Bill::BELUM_LUNAS)])
                 ->withCount([
                     'occupancies as jumlah_pindah' => fn ($o) => $o->where('jenis_akhir', 'pindah'),
                     'activeDocuments as jumlah_dokumen',
@@ -82,6 +96,11 @@ class RiwayatPenghuni extends Page implements HasTable
                     ->state(fn (Tenant $record) => (int) ($record->occupancyTerakhir?->lease?->bills->sum(fn (Bill $b) => $b->sisa()) ?? 0))
                     ->formatStateUsing(fn ($state) => $state ? Format::rupiah($state) : '-')
                     ->color(fn ($state) => $state ? 'danger' : null),
+                TextColumn::make('deposit')->label('Deposit')->badge()
+                    ->state(fn (Tenant $record) => self::statusDeposit($record))
+                    ->formatStateUsing(fn ($state) => Deposit::STATUS[$state])
+                    ->color(fn ($state) => Lencana::WARNA_DEPOSIT[$state])->placeholder('-')
+                    ->action(self::aksiDeposit()),
                 TextColumn::make('jumlah_dokumen')->label('Dokumen')->numeric()->alignEnd(),
             ])
             ->defaultSort('masuk_pertama', 'desc')
@@ -97,8 +116,10 @@ class RiwayatPenghuni extends Page implements HasTable
                 SelectFilter::make('kamar')->label('Kamar')->searchable()
                     ->options(fn () => Unit::query()->with('property')->orderBy('nomor')->get()->mapWithKeys(fn (Unit $u) => [$u->id => $u->namaLengkap().' ('.$u->property->nama.')'])->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($w, $v) => $w->whereHas('occupancies', fn ($o) => $o->where('unit_id', $v)))),
-                SelectFilter::make('alasan')->label('Alasan keluar')->options(array_combine(Occupancy::ALASAN_KELUAR, Occupancy::ALASAN_KELUAR))
+                SelectFilter::make('alasan')->label('Alasan keluar')->options(fn () => Occupancy::query()->where('jenis_akhir', 'keluar')->whereNotNull('alasan')->distinct()->orderBy('alasan')->pluck('alasan', 'alasan')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($w, $v) => $w->whereHas('occupancies', fn ($o) => $o->where('jenis_akhir', 'keluar')->where('alasan', $v)))),
+                SelectFilter::make('deposit')->label('Deposit')->options(['belum_kembali' => 'Belum kembali'])
+                    ->query(fn (Builder $query, array $data) => $query->when(($data['value'] ?? null) === 'belum_kembali', fn ($w) => $w->whereIn('id', self::pemilikDepositBelumKembali()))),
                 self::rentang('masuk', 'Masuk', 'mulai', null),
                 self::rentang('keluar', 'Keluar', 'selesai', 'keluar'),
             ])
@@ -106,6 +127,49 @@ class RiwayatPenghuni extends Page implements HasTable
             ->filtersFormColumns(4)
             ->recordUrl(fn (Tenant $record) => PenghuniResource::getUrl('view', ['record' => $record]))
             ->emptyStateHeading('Belum ada riwayat penghuni');
+    }
+
+    /** Status yang paling perlu perhatian dari semua deposit penghuni ini. */
+    private static function statusDeposit(Tenant $t): ?string
+    {
+        $status = $t->deposits->map(fn (Deposit $d) => $d->status());
+
+        return collect(['belum_kembali', 'dipegang', 'belum_dibayar', 'kembali', 'tidak_ditagih'])->first(fn ($s) => $status->contains($s));
+    }
+
+    private static function pemilikDepositBelumKembali(): Collection
+    {
+        return Deposit::query()->belumKembali()->with('lease')->get()->pluck('lease.penanggung_jawab_id')->unique();
+    }
+
+    /** P10 Status Deposit: rincian, pengembalian susulan, dan pembatalan pengembalian yang salah catat (FR-73, BR-47). */
+    private static function aksiDeposit(): Action
+    {
+        return Action::make('deposit')
+            ->modalHeading('Status Deposit')
+            ->modalDescription(fn (Tenant $record) => $record->nama.($record->masih_aktif ? ', tinggal di ' : ', keluar '.Format::tanggal($record->keluar_terakhir).' dari ').$record->occupancyTerakhir->unit->namaLengkap())
+            ->modalWidth('2xl')
+            ->schema(fn (Tenant $record) => [
+                View::make('filament.komponen.rincian-deposit')->viewData(['daftar' => $record->deposits]),
+                ...FormDeposit::kolom($record->deposits->filter(fn (Deposit $d) => $d->status() === 'belum_kembali')),
+            ])
+            ->modalSubmitActionLabel('Simpan')
+            ->modalSubmitAction(fn (Tenant $record) => self::statusDeposit($record) === 'belum_kembali' ? null : false)
+            ->modalCancelActionLabel('Tutup')
+            ->extraModalFooterActions(fn (Tenant $record) => $record->deposits->filter(fn (Deposit $d) => $d->sudahKembali())->map(fn (Deposit $d) => Action::make('batalkanDeposit'.$d->id)
+                ->label('Batalkan pengembalian '.lcfirst($d->nama()))->link()->color('danger')
+                ->requiresConfirmation()->modalHeading('Batalkan pengembalian deposit?')
+                ->modalDescription('Pengeluaran pengembaliannya dihapus dan status deposit kembali menjadi Belum kembali.')
+                ->schema([TextInput::make('alasan')->label('Alasan')->required()->maxLength(200)])
+                ->cancelParentActions()
+                ->action(function (array $data) use ($d) {
+                    Jalankan::aman(fn () => app(DepositService::class)->batalkanPengembalian($d, $data['alasan'], auth()->user()));
+                    Notification::make()->title('Pengembalian dibatalkan')->success()->send();
+                }))->values()->all())
+            ->action(function (Tenant $record, array $data) {
+                $jumlah = FormDeposit::simpan($record->deposits, $data, auth()->user());
+                Notification::make()->title($jumlah ? 'Pengembalian deposit dicatat' : 'Belum ada deposit yang dicentang')->status($jumlah ? 'success' : 'warning')->send();
+            });
     }
 
     private static function rentang(string $nama, string $label, string $kolom, ?string $jenisAkhir): Filter

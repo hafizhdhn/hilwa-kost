@@ -13,6 +13,16 @@
     </dl>
 
     <section>
+        <p class="hk-label">Rincian biaya</p>
+        <dl class="mt-2 grid gap-2">
+            @foreach ($b->items as $i)
+                <div class="flex flex-wrap justify-between gap-2"><dt>{{ $i->nama }}@if ($b->status === 'sebagian')<span class="text-gray-500">, terbayar {{ $F::rupiah($i->terbayar) }}</span>@endif</dt><dd class="font-semibold tabular-nums">{{ $F::rupiah($i->jumlah) }}</dd></div>
+            @endforeach
+            <div class="flex justify-between gap-2 border-t border-gray-200 pt-2 font-semibold"><dt>Total tagihan</dt><dd class="tabular-nums">{{ $F::rupiah($b->jumlah) }}</dd></div>
+        </dl>
+    </section>
+
+    <section>
         <p class="hk-label">Pembayaran</p>
         <ul class="mt-2 divide-y divide-gray-100">
             @forelse ($b->payments as $p)
@@ -42,7 +52,7 @@
         <ul class="mt-2 divide-y divide-gray-100">
             @forelse ($b->reminderLogs->sortByDesc('id') as $r)
                 <li class="flex flex-wrap justify-between gap-2 py-2.5">
-                    <span>{{ \App\Support\JadwalPengingat::LABEL[$r->jenis] ?? $r->jenis }}{{ $r->hari_telat ? ' ('.$r->hari_telat.' hari)' : '' }} ke {{ $r->user?->nama ?? '-' }} lewat {{ \App\Models\ReminderLog::KANAL[$r->kanal] ?? $r->kanal }}</span>
+                    <span>{{ \App\Support\JadwalPengingat::label($r->jenis, (int) $r->hari) }} ke {{ $r->user?->nama ?? '-' }} lewat {{ \App\Models\ReminderLog::KANAL[$r->kanal] ?? $r->kanal }}</span>
                     <span class="text-gray-500">{{ \App\Models\ReminderLog::STATUS[$r->status] ?? $r->status }}, {{ $F::tanggal($r->tanggal) }}</span>
                 </li>
             @empty

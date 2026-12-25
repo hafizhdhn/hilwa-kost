@@ -2,24 +2,35 @@
 
 namespace App\Filament\Resources\Kamar;
 
+use App\Filament\Support\AksiSewa;
 use App\Filament\Support\Lencana;
 use App\Filament\Support\Unggah;
 use App\Http\Controllers\BerkasController;
 use App\Models\Bill;
+use App\Models\Facility;
 use App\Models\Property;
 use App\Models\Unit;
+use App\Models\UnitType;
+use App\Services\Audit;
+use App\Services\HargaService;
 use App\Support\Format;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Layout\Split;
@@ -28,7 +39,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
+use Illuminate\Validation\ValidationException;
 
 /** P02 sampai P04 (FR-06 sampai FR-08, FR-35, FR-55). */
 class KamarResource extends Resource
@@ -51,7 +64,7 @@ class KamarResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'nomor';
 
-    public static function getGlobalSearchResultTitle(\Illuminate\Database\Eloquent\Model $record): string
+    public static function getGlobalSearchResultTitle(Model $record): string
     {
         return $record->namaLengkap().' ('.$record->property->nama.')';
     }
@@ -63,26 +76,133 @@ class KamarResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make('Data kamar')->columns(2)->schema([
-                Select::make('property_id')->label('Properti')->relationship('property', 'nama')->required()->native(false)
-                    ->default(fn () => Property::query()->orderBy('id')->value('id'))
-                    ->disabledOn('edit'),
-                TextInput::make('nomor')->label('Nomor')->required()->maxLength(10)
-                    ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, $get) => $rule->where('property_id', $get('property_id')))
-                    ->validationMessages(['unique' => 'Nomor ini sudah dipakai di properti yang sama.']),
-                TextInput::make('lantai')->label('Lantai')->numeric()->minValue(0)->maxValue(20),
-                TextInput::make('kapasitas')->label('Kapasitas (orang)')->required()->numeric()->minValue(1)->maxValue(20)->default(1),
-                TextInput::make('harga_default')->label('Harga')->required()->numeric()->minValue(1)->prefix('Rp')
-                    ->helperText('Per bulan untuk kost, per tahun untuk kontrakan.'),
-                Toggle::make('perbaikan')->label('Sedang perbaikan')->helperText('Kamar perbaikan tidak bisa dipilih untuk penghuni baru.')->inline(false),
-                Textarea::make('fasilitas')->label('Fasilitas')->rows(3)->columnSpanFull()->placeholder('Contoh: kasur, lemari, kamar mandi dalam, AC'),
-                Unggah::field('foto_baru', 'Foto kamar', hanyaGambar: true)->image()->columnSpanFull()
-                    ->helperText('Pakai foto asli kamar. JPG, PNG, atau WEBP, maksimal 4 MB.'),
-                Toggle::make('aktif')->label('Aktif')->default(true)->visibleOn('edit')
-                    ->helperText('Kamar yang sudah pernah dipakai hanya bisa dinonaktifkan, tidak dihapus.'),
+        return $schema->columns(['default' => 1, 'xl' => 3])->components([
+            Group::make([
+                Section::make('Data kamar')->columns(['default' => 1, 'sm' => 6])->schema([
+                    Select::make('property_id')->label('Properti')->relationship('property', 'nama')->required()->native(false)->columnSpan(['sm' => 3])
+                        ->default(fn () => Property::query()->orderBy('id')->value('id'))
+                        ->live()->afterStateUpdated(function ($state, Set $set) {
+                            $set('unit_type_id', self::tipeBawaan($state)?->id);
+                            $set('status_ac', 'tanpa');
+                            $set('harga', self::hargaTipe(self::tipeBawaan($state)?->id));
+                        })
+                        ->disabledOn('edit'),
+                    TextInput::make('nomor')->label('Nomor/nama kamar')->required()->maxLength(10)->columnSpan(['sm' => 3])
+                        ->helperText('Harus unik di properti ini.')
+                        ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, $get) => $rule->where('property_id', $get('property_id')))
+                        ->validationMessages(['unique' => 'Nomor ini sudah dipakai di properti yang sama.']),
+                    Select::make('unit_type_id')->label('Tipe kamar')->required()->native(false)->columnSpanFull()->selectablePlaceholder(false)
+                        ->options(fn (Get $get, ?Unit $record) => self::opsiTipe($get('property_id'), $record))
+                        ->default(fn () => self::tipeBawaan(Property::query()->orderBy('id')->value('id'))?->id)
+                        ->disabled(fn (?Unit $record) => $record?->status_ac === 'bawaan')
+                        ->live()->afterStateUpdated(function ($state, Set $set) {
+                            $tipe = UnitType::query()->find($state);
+                            $set('harga', self::hargaTipe($state));
+                            $set('status_ac', $tipe?->kunci_sistem === UnitType::AC_BAWAAN ? 'bawaan' : 'tanpa');
+                            if ($tipe) {
+                                $set('kapasitas', $tipe->kapasitas);
+                            }
+                        })
+                        ->helperText(fn (?Unit $record) => $record?->status_ac === 'bawaan' ? 'Mengikuti Status AC. Ubah lewat kartu AC kamar di halaman kamar.' : 'Mengisi harga otomatis dari Master Data.'),
+                    Select::make('status_ac')->label('Status AC')->required()->native(false)->columnSpanFull()->selectablePlaceholder(false)
+                        ->options(Unit::STATUS_AC)->default('tanpa')->live()
+                        ->visible(fn (Get $get, string $operation) => $operation === 'create' && self::jenis($get('property_id')) === Property::KOST)
+                        ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                            $bawaan = UnitType::sistem(UnitType::AC_BAWAAN)->id;
+                            $tipe = $state === 'bawaan' ? $bawaan : ((int) $get('unit_type_id') === $bawaan ? UnitType::sistem(UnitType::NON_AC)->id : (int) $get('unit_type_id'));
+                            if ($tipe !== (int) $get('unit_type_id')) {
+                                $set('unit_type_id', $tipe);
+                                $set('harga', self::hargaTipe($tipe));
+                            }
+                        })
+                        ->helperText('Tanpa AC, AC bawaan kost, AC sewaan, atau AC milik penghuni.'),
+                    TextInput::make('lantai')->label('Lantai')->numeric()->minValue(0)->maxValue(20)->columnSpan(['sm' => 2]),
+                    TextInput::make('kapasitas')->label('Kapasitas (orang)')->required()->numeric()->minValue(1)->maxValue(20)->default(1)->helperText('Minimal 1')->columnSpan(['sm' => 2]),
+                    TextInput::make('harga')->label(fn (Get $get) => self::jenis($get('property_id')) === Property::KONTRAKAN ? 'Harga per tahun' : 'Harga per bulan')
+                        ->required()->numeric()->minValue(1)->maxValue(HargaService::MAKS_HARGA)->prefix('Rp')->columnSpan(['sm' => 2])
+                        ->default(fn () => self::hargaTipe(self::tipeBawaan(Property::query()->orderBy('id')->value('id'))?->id))
+                        ->helperText(fn (Get $get) => ($h = self::hargaTipe($get('unit_type_id'))) ? 'Harga tipe ini '.Format::rupiah($h).'. Bisa diubah khusus kamar ini.' : 'Dari tipe kamar, bisa diubah.'),
+                    AksiSewa::kolomToken($schema->getRecord()?->id)->columnSpanFull(),
+                    ToggleButtons::make('fasilitas')->label('Fasilitas')->multiple()->inline()->columnSpanFull()
+                        ->options(fn (?Unit $record) => Facility::query()->where(fn ($q) => $q->where('aktif', true)->when($record, fn ($w) => $w->orWhereHas('units', fn ($u) => $u->whereKey($record->id))))->orderBy('id')->pluck('nama', 'id')->all())
+                        ->helperText('Pilihan diatur di Master Data.'),
+                ]),
+                Section::make('Foto kamar')->description('JPG, PNG, atau WEBP, maksimal 4 MB. Pakai foto asli kamar.')->schema([
+                    Unggah::field('foto_baru', 'Foto', hanyaGambar: true)->image()->hiddenLabel(),
+                ]),
+            ])->columnSpan(['xl' => 2]),
+            Group::make([
+                Section::make('Status')->schema([
+                    Radio::make('perbaikan')->hiddenLabel()->options(['0' => 'Siap dihuni', '1' => 'Sedang perbaikan'])->default('0')->required()
+                        ->formatStateUsing(fn ($state) => $state ? '1' : '0')->dehydrateStateUsing(fn ($state) => $state === '1' || $state === true || $state === 1)
+                        ->helperText('Kamar perbaikan tidak bisa dipilih untuk penghuni baru.'),
+                    Toggle::make('aktif')->label('Aktif')->default(true)->visibleOn('edit')
+                        ->helperText('Kamar yang sudah pernah dipakai hanya bisa dinonaktifkan, tidak dihapus.'),
+                ]),
+                Callout::make(fn (Get $get) => 'Jenis properti: '.(Property::JENIS[self::jenis($get('property_id'))] ?? '-'))->info()
+                    ->description(fn (Get $get) => self::jenis($get('property_id')) === Property::KONTRAKAN ? 'Harga ditampilkan per tahun dan jatuh tempo tahunan.' : 'Harga ditampilkan per bulan dan jatuh tempo bulanan.'),
             ]),
         ]);
+    }
+
+    private static function jenis(mixed $propertiId): ?string
+    {
+        return $propertiId ? Property::query()->whereKey($propertiId)->value('jenis') : null;
+    }
+
+    private static function tipeBawaan(mixed $propertiId): ?UnitType
+    {
+        return match (self::jenis($propertiId)) {
+            Property::KOST => UnitType::sistem(UnitType::NON_AC),
+            Property::KONTRAKAN => UnitType::sistem(UnitType::KONTRAKAN),
+            default => null,
+        };
+    }
+
+    private static function hargaTipe(mixed $tipeId): ?int
+    {
+        return $tipeId ? UnitType::query()->find($tipeId)?->hargaPada(CarbonImmutable::today('Asia/Jakarta')) : null;
+    }
+
+    /** Pindah ke atau dari AC bawaan hanya lewat Status AC, supaya tipe dan status selalu cocok (BR-48). */
+    private static function opsiTipe(mixed $propertiId, ?Unit $unit): array
+    {
+        return UnitType::query()->where('jenis_properti', self::jenis($propertiId))
+            ->where(fn ($q) => $q->where('aktif', true)->when($unit, fn ($w) => $w->orWhere('id', $unit->unit_type_id)))
+            ->when($unit && $unit->status_ac !== 'bawaan', fn ($q) => $q->where(fn ($w) => $w->whereNull('kunci_sistem')->orWhere('kunci_sistem', '!=', UnitType::AC_BAWAAN)))
+            ->orderBy('id')->pluck('nama', 'id')->all();
+    }
+
+    /** Menyiapkan data formulir untuk disimpan. Dipakai saat menambah dan mengubah. */
+    public static function siapkan(array $data, ?Unit $unit = null): array
+    {
+        $properti = Property::query()->findOrFail($unit?->property_id ?? $data['property_id']);
+        $tipe = UnitType::query()->findOrFail($unit?->status_ac === 'bawaan' ? $unit->unit_type_id : $data['unit_type_id']);
+        if ($tipe->jenis_properti !== $properti->jenis) {
+            throw ValidationException::withMessages(['data.unit_type_id' => 'Tipe kamar tidak cocok dengan properti ini.']);
+        }
+        if ($unit) {
+            unset($data['status_ac'], $data['property_id']);
+            if ($unit->status_ac !== 'bawaan' && $tipe->kunci_sistem === UnitType::AC_BAWAAN) {
+                throw ValidationException::withMessages(['data.unit_type_id' => 'Ubah ke AC bawaan lewat kartu AC kamar di halaman kamar.']);
+            }
+        } else {
+            $status = $properti->jenis === Property::KOST ? ($data['status_ac'] ?? 'tanpa') : 'tanpa';
+            $data['status_ac'] = $tipe->kunci_sistem === UnitType::AC_BAWAAN ? 'bawaan' : ($status === 'bawaan' ? 'tanpa' : $status);
+        }
+        $data['unit_type_id'] = $tipe->id;
+        $data['harga_khusus'] = app(HargaService::class)->normalkanHargaKamar($tipe, $data['harga'] ?? null);
+        unset($data['harga'], $data['fasilitas'], $data['foto_baru']);
+
+        return $data;
+    }
+
+    public static function simpanFasilitas(Unit $unit, array $pilihan): void
+    {
+        $lama = $unit->facilities()->pluck('nama')->implode(', ');
+        if (array_filter($unit->facilities()->sync(Facility::query()->whereKey($pilihan)->pluck('id')->all()))) {
+            Audit::catat('kamar', 'Fasilitas kamar diubah', $unit, ['kamar' => $unit->nomor, 'dari' => $lama ?: '-', 'ke' => $unit->facilities()->pluck('nama')->implode(', ') ?: '-'], auth()->user());
+        }
     }
 
     public static function table(Table $table): Table
@@ -101,7 +221,7 @@ class KamarResource extends Resource
             })->placeholder('Belum ada penghuni');
         $kolomOrang = TextColumn::make('orang')->label('Orang')->state(fn (Unit $record) => $record->activeOccupancies->count().'/'.$record->kapasitas.' orang')
             ->color(fn (Unit $record) => $record->activeOccupancies->count() > $record->kapasitas ? 'danger' : null);
-        $kolomHarga = TextColumn::make('harga_default')->label('Harga')->state(fn (Unit $record) => $record->labelHarga());
+        $kolomHarga = TextColumn::make('harga')->label('Harga')->state(fn (Unit $record) => $record->labelHarga());
         $kolomJatuhTempo = TextColumn::make('jatuh_tempo')->label('Jatuh tempo')
             ->state(fn (Unit $record) => ($b = self::tagihanBerjalan($record)) ? 'Jatuh tempo '.Format::tanggal($b->jatuh_tempo) : null)
             ->placeholder('-');
@@ -118,7 +238,7 @@ class KamarResource extends Resource
             ->color(fn ($state) => Lencana::WARNA_TAGIHAN[$state] ?? 'gray');
 
         $table = $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['property', 'activeOccupancies.tenant', 'activeLease.bills' => fn ($b) => $b->whereIn('status', Bill::BELUM_LUNAS)->orderBy('jatuh_tempo')]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['property', 'type.riwayatHarga', 'activeOccupancies.tenant', 'activeLease.bills' => fn ($b) => $b->whereIn('status', Bill::BELUM_LUNAS)->orderBy('jatuh_tempo')]))
             ->defaultSort(fn (Builder $query) => $query->orderBy('lantai')->orderBy('nomor'))
             ->filters([
                 SelectFilter::make('status')->label('Status')->options(Lencana::LABEL_KAMAR)

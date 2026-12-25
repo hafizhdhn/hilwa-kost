@@ -7,6 +7,7 @@ use App\Models\ReminderLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Audit;
+use App\Services\ParameterService;
 use App\Services\ReminderService;
 use App\Support\Format;
 use App\Support\TemplatePesan;
@@ -53,7 +54,7 @@ class PengaturanPengingat extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Jadwal dan jam kirim mengikuti aturan sistem dan hanya ditampilkan.';
+        return 'Jadwal diatur di Parameter Kost. Jam kirim mengikuti aturan sistem.';
     }
 
     public function getBreadcrumbs(): array
@@ -64,7 +65,7 @@ class PengaturanPengingat extends Page
     /** @return Collection<int, User> */
     public function penerima()
     {
-        return User::query()->aktif()->withCount('pushSubscriptions')
+        return User::query()->aktif()->staf()->withCount('pushSubscriptions')
             ->orderByRaw("case when peran = 'pemilik' then 0 else 1 end")->orderBy('nama')->get();
     }
 
@@ -129,7 +130,7 @@ class PengaturanPengingat extends Page
                     ToggleButtons::make('kanal')->label('Kanal')->required()->inline()->options(ReminderLog::KANAL)->default('aplikasi'),
                 ])
                 ->action(function (array $data) {
-                    $u = User::query()->aktif()->findOrFail($data['user_id']);
+                    $u = User::query()->aktif()->staf()->findOrFail($data['user_id']);
                     try {
                         app(ReminderService::class)->kirimTes($u, $data['kanal']);
                         Notification::make()->success()->title('Tes terkirim ke '.$u->nama.' lewat '.ReminderLog::KANAL[$data['kanal']])->send();
@@ -154,7 +155,8 @@ class PengaturanPengingat extends Page
                 'telat' => TemplatePesan::render($this->templateTelat, $nilaiTelat),
                 'wa' => TemplatePesan::render($this->templateWa, $nilai),
             ],
-            'interval' => (int) Setting::ambil('interval_telat_hari', 3),
+            'jadwal' => collect([ParameterService::PENGINGAT_KOST, ParameterService::PENGINGAT_KONTRAKAN, ParameterService::INTERVAL_TELAT])
+                ->mapWithKeys(fn ($k) => [$k => ParameterService::teks($k, ParameterService::ambil($k))])->all(),
         ];
     }
 }

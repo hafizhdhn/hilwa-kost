@@ -65,3 +65,10 @@
     --dark-hover-bg: var(--primary-700) !important;
     --dark-hover-text: #fff !important;
 }
+
+/* Kartu v2.3 */
+.hk-judul { font-size: 1.0625rem; font-weight: 700; color: #141A1A; }
+.hk-tombol-garis { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding-inline: 1.25rem; border: 1px solid #A39C91; border-radius: 999px; background: #fff; font-size: .875rem; font-weight: 600; color: #141A1A; }
+.hk-tombol-garis:hover { background: #F6F3EE; }
+.hk-chip { display: inline-flex; border-radius: 999px; background: #FAF6EF; padding: .375rem .875rem; font-size: .875rem; font-weight: 600; color: #735730; }
+.hk-tombol-bulat { flex-shrink: 0; width: 2.75rem; height: 2.75rem; border: 1px solid #A39C91; border-radius: 999px; }

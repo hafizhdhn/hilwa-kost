@@ -5,7 +5,7 @@
         <div class="max-w-xl">
             <p class="hk-label text-primary-700!">Notifikasi HP</p>
             <h2 class="hk-serif mt-2 text-2xl font-semibold">Aktifkan pengingat di HP ini</h2>
-            <p class="mt-2 text-gray-600">Dapatkan pemberitahuan H-5 dan H-1 sebelum jatuh tempo, langsung di layar HP.</p>
+            <p class="mt-2 text-gray-600">Dapatkan pemberitahuan sebelum tagihan jatuh tempo, langsung di layar HP.</p>
             <p x-data="{ pesan: '' }" class="mt-4">
                 <button type="button" x-on:click="window.hilwaPush.aktifkan().then(() => status = 'aktif').catch(e => pesan = e.message)"
                         class="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50">

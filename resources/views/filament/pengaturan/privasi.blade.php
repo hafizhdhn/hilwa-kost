@@ -6,7 +6,7 @@
         <x-filament::icon icon="heroicon-o-information-circle" class="mt-0.5 size-5 shrink-0 text-sky-700" />
         <div class="text-sm">
             <p class="font-semibold">Masa simpan dokumen {{ $tahun }} tahun</p>
-            <p class="mt-0.5">Dokumen identitas, NIK, dan No. KK penghuni disimpan {{ $tahun }} tahun setelah penghuni keluar, lalu dihapus otomatis kecuali diperpanjang. Nama dan riwayat tinggal serta pembayaran tetap ada. Pengurus diberi tahu 30 hari sebelumnya.</p>
+            <p class="mt-0.5">Dokumen identitas, NIK, dan No. KK penghuni disimpan {{ $tahun }} tahun setelah penghuni keluar, lalu dihapus otomatis kecuali diperpanjang. Nama dan riwayat tinggal serta pembayaran tetap ada. Pengurus diberi tahu {{ $peringatan }} hari sebelumnya.</p>
         </div>
     </div>
 
@@ -44,9 +44,9 @@
 
             <section class="hk-kartu" aria-labelledby="judul-akan-hapus">
                 <h2 id="judul-akan-hapus" class="hk-serif text-lg font-semibold">Akan dihapus otomatis</h2>
-                <p class="text-sm text-gray-500">30 hari ke depan</p>
+                <p class="text-sm text-gray-500">{{ $peringatan }} hari ke depan</p>
                 @if ($akanDihapus->isEmpty())
-                    <p class="mt-3 text-sm text-gray-500">Tidak ada data yang akan dihapus dalam 30 hari ke depan.</p>
+                    <p class="mt-3 text-sm text-gray-500">Tidak ada data yang akan dihapus dalam {{ $peringatan }} hari ke depan.</p>
                 @else
                     <div class="mt-4 overflow-x-auto rounded-xl ring-1 ring-gray-200">
                         <table class="w-full text-sm">

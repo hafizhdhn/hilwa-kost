@@ -204,6 +204,8 @@ final class HargaService
 
     private function angka(mixed $nilai, string $kolom, int $min = 1): int
     {
+        // Kolom angka di formulir bisa mengirim 1300000.0.
+        $nilai = is_float($nilai) && floor($nilai) === $nilai && abs($nilai) < 1e12 ? (int) $nilai : $nilai;
         $n = is_int($nilai) ? $nilai : (is_string($nilai) && preg_match('/^\d{1,12}$/', $nilai) ? (int) $nilai : -1);
         if ($n < $min) {
             throw ValidationException::withMessages([$kolom => $min === 0 ? 'Nominal tidak boleh kurang dari 0.' : 'Harga harus lebih dari 0.']);

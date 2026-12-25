@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Models\Unit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -108,5 +109,27 @@ final class LayananService
         }
 
         return true;
+    }
+
+    /**
+     * Layanan selain AC ikut ke kamar baru saat pindah: tanpa biaya awal baru, dan depositnya dipindahkan.
+     *
+     * @param  Collection<int, LeaseService>  $daftar  layanan yang masih aktif sebelum sewa lama ditutup
+     */
+    public function pindahkanLain(Collection $daftar, Lease $baru, ?User $oleh): void
+    {
+        $jenis = $baru->unit()->with('property')->firstOrFail()->property->jenis;
+        foreach ($daftar as $lama) {
+            if ($lama->service->jenis_properti !== $jenis) {
+                continue;
+            }
+            $ls = $baru->leaseServices()->create([
+                'service_id' => $lama->service_id, 'mulai_periode' => $baru->mulai->toDateString(), 'biaya_periode' => $lama->biaya_periode,
+                'biaya_awal' => $lama->sudahDitagih('biaya_awal') ? 0 : $lama->biaya_awal, 'dicatat_oleh' => $oleh?->id,
+            ]);
+            if ($deposit = $lama->deposit) {
+                $deposit->update(['lease_id' => $baru->id] + ($lama->sudahDitagih('deposit') ? [] : ['lease_service_id' => $ls->id]));
+            }
+        }
     }
 }

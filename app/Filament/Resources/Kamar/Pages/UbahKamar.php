@@ -6,6 +6,7 @@ use App\Filament\Resources\Kamar\KamarResource;
 use App\Filament\Support\Unggah;
 use App\Services\FileVault;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
 class UbahKamar extends EditRecord
@@ -14,18 +15,32 @@ class UbahKamar extends EditRecord
 
     protected static ?string $title = 'Ubah kamar';
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['harga'] = $this->record->hargaPada();
+        $data['fasilitas'] = $this->record->facilities()->pluck('facilities.id')->map(fn ($id) => (string) $id)->all();
+
+        return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        KamarResource::simpanFasilitas($this->record, (array) ($this->data['fasilitas'] ?? []));
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        if ($baru = Unggah::simpanSatu($data['foto_baru'] ?? null, 'kamar')) {
+        $foto = $data['foto_baru'] ?? null;
+        $data = KamarResource::siapkan($data, $this->record);
+        if ($baru = Unggah::simpanSatu($foto, 'kamar')) {
             if ($this->record->foto_path) {
                 app(FileVault::class)->hapus($this->record->foto_path);
             }
             $data['foto_path'] = $baru;
         }
-        unset($data['foto_baru']);
         if (($data['aktif'] ?? true) === false && $this->record->activeOccupancies()->exists()) {
             $data['aktif'] = true;
-            \Filament\Notifications\Notification::make()->title('Kamar masih berpenghuni, tidak bisa dinonaktifkan.')->warning()->send();
+            Notification::make()->title('Kamar masih berpenghuni, tidak bisa dinonaktifkan.')->warning()->send();
         }
 
         return $data;

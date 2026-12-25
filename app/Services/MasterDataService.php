@@ -50,6 +50,12 @@ final class MasterDataService
         $item->delete();
     }
 
+    /** Nama untuk tipe kamar atau layanan baru, sudah dirapikan dan dipastikan belum ada. */
+    public function namaBaru(string $kelas, ?string $nama): string
+    {
+        return $this->nama(new $kelas, $nama);
+    }
+
     public static function terkunci(Facility|Reason|Service|UnitType $item): bool
     {
         return match (true) {

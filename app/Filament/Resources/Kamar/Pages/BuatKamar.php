@@ -14,11 +14,17 @@ class BuatKamar extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['foto_path'] = Unggah::simpanSatu($data['foto_baru'] ?? null, 'kamar');
-        unset($data['foto_baru']);
+        $foto = $data['foto_baru'] ?? null;
+        $data = KamarResource::siapkan($data);
+        $data['foto_path'] = Unggah::simpanSatu($foto, 'kamar');
         $data['aktif'] = true;
 
         return $data;
+    }
+
+    protected function afterCreate(): void
+    {
+        KamarResource::simpanFasilitas($this->record, (array) ($this->data['fasilitas'] ?? []));
     }
 
     protected function getRedirectUrl(): string

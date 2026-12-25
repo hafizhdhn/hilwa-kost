@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\AkunPenghuniService;
+use App\Support\Format;
 use App\Support\NomorWa;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -9,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -38,7 +41,7 @@ class Tenant extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn (Tenant $t) => \App\Services\AkunPenghuniService::sinkronHp($t));
+        static::saved(fn (Tenant $t) => AkunPenghuniService::sinkronHp($t));
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -95,6 +98,18 @@ class Tenant extends Model
         return $this->hasMany(TenantDocument::class)->where('status', 'aktif');
     }
 
+    /** Akun untuk masuk ke Mode Penghuni, bila sudah dibuat. */
+    public function user(): HasOne
+    {
+        return $this->hasOne(User::class);
+    }
+
+    /** Deposit dari sewa yang ditanggung penghuni ini. */
+    public function deposits(): HasManyThrough
+    {
+        return $this->hasManyThrough(Deposit::class, Lease::class, 'penanggung_jawab_id', 'lease_id')->orderBy('deposits.id');
+    }
+
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class)->orderBy('id');
@@ -149,7 +164,7 @@ class Tenant extends Model
         }
         $teks = trim(($k['nama'] ?? '').(! empty($k['hubungan']) ? ' ('.$k['hubungan'].')' : ''));
 
-        return trim($teks.' '.(! empty($k['no_hp']) ? \App\Support\Format::hpLokal(\App\Support\NomorWa::normalisasi($k['no_hp'])) : ''));
+        return trim($teks.' '.(! empty($k['no_hp']) ? Format::hpLokal(NomorWa::normalisasi($k['no_hp'])) : ''));
     }
 
     public function isAktif(): bool

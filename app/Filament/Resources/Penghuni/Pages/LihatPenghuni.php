@@ -3,15 +3,25 @@
 namespace App\Filament\Resources\Penghuni\Pages;
 
 use App\Filament\Resources\Penghuni\PenghuniResource;
+use App\Filament\Resources\Penghuni\Schemas\DataDiri;
+use App\Filament\Support\AksiAkun;
+use App\Filament\Support\AksiSewa;
+use App\Filament\Support\Jalankan;
+use App\Filament\Support\TautanAkun;
 use App\Filament\Support\Unggah;
 use App\Models\Bill;
 use App\Models\DocumentAccessLog;
 use App\Models\DocumentType;
+use App\Models\Lease;
 use App\Models\Payment;
 use App\Models\ReminderLog;
+use App\Models\Service;
 use App\Models\Tenant;
 use App\Models\TenantDocument;
+use App\Models\Unit;
+use App\Models\User;
 use App\Services\Audit;
+use App\Services\KendaraanService;
 use App\Services\TenancyService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -21,16 +31,32 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Crypt;
 
 /** P07 Detail penghuni: profil, dokumen, riwayat hunian, tagihan dan pembayaran (FR-12 sampai FR-16). */
 class LihatPenghuni extends ViewRecord
 {
+    use TautanAkun;
+
     protected static string $resource = PenghuniResource::class;
 
     protected string $view = 'filament.halaman.lihat-penghuni';
 
     /** NIK dan No. KK hanya terlihat utuh setelah tombol Tampilkan (tercatat di log akses). */
     public bool $nikTerlihat = false;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+        // Undangan yang baru dibuat dari Tambah penghuni: tampil sekali, lalu hilang dari sesi.
+        if ($sandi = session()->pull('tautan_akun')) {
+            $isi = Crypt::decrypt($sandi);
+            if (User::query()->whereKey($isi['akun'])->where('tenant_id', $this->record->id)->exists()) {
+                $this->defaultAction = 'tautanAkun';
+                $this->defaultActionArguments = $isi;
+            }
+        }
+    }
 
     public function getTitle(): string|Htmlable
     {
@@ -84,7 +110,7 @@ class LihatPenghuni extends ViewRecord
             ->action(function (array $data) {
                 $lease = $this->record->activeOccupancy?->lease;
                 abort_unless($lease, 404);
-                app(TenancyService::class)->gantiPenanggungJawab($lease, Tenant::findOrFail($data['penanggung_jawab_id']), auth()->user());
+                Jalankan::aman(fn () => app(TenancyService::class)->gantiPenanggungJawab($lease, Tenant::findOrFail($data['penanggung_jawab_id']), auth()->user()));
                 Notification::make()->title('Penanggung jawab diganti')->success()->send();
             });
     }
@@ -168,10 +194,93 @@ class LihatPenghuni extends ViewRecord
             });
     }
 
+    /** FR-66: semua kendaraan diubah di satu jendela, bisa tambah, ubah, dan hapus. */
+    public function kendaraanAction(): Action
+    {
+        return Action::make('kendaraan')->label(fn () => $this->record->vehicles()->exists() ? 'Ubah kendaraan' : 'Tambah kendaraan')->outlined()->color('gray')->size('sm')
+            ->authorize('update')
+            ->modalHeading('Data Kendaraan')
+            ->modalDescription(fn () => implode(', ', array_filter([$this->record->nama, $this->record->activeOccupancy?->unit->namaLengkap()])))
+            ->modalWidth('2xl')->modalSubmitActionLabel('Simpan')
+            ->fillForm(fn () => ['kendaraan' => $this->record->vehicles()->get(['id', 'jenis', 'merek_tipe', 'warna', 'nomor_polisi', 'catatan'])->toArray()
+                ?: [['id' => null, 'jenis' => 'motor', 'merek_tipe' => null, 'warna' => null, 'nomor_polisi' => null, 'catatan' => null]]])
+            ->schema(fn () => [DataDiri::kendaraan($this->record->id)->hiddenLabel()])
+            ->action(function (array $data) {
+                Jalankan::aman(fn () => KendaraanService::simpanSemua($this->record, array_values($data['kendaraan'] ?? []), auth()->user()));
+                Notification::make()->title('Data kendaraan disimpan')->success()->send();
+            });
+    }
+
+    public function tokenAction(): Action
+    {
+        return AksiSewa::token('token', $this->unitAktif());
+    }
+
+    public function ubahHargaAction(): Action
+    {
+        return AksiSewa::ubahHarga('ubahHarga', $this->sewaAktif());
+    }
+
+    public function tambahAcAction(): Action
+    {
+        return AksiSewa::tambahAc('tambahAc', $this->sewaAktif())->size('sm');
+    }
+
+    public function tambahLayananAction(): Action
+    {
+        return AksiSewa::tambahLayanan('tambahLayanan', $this->sewaAktif())->size('sm');
+    }
+
+    public function buatAkunAction(): Action
+    {
+        return AksiAkun::buat('buatAkun', fn () => $this->record)->size('sm');
+    }
+
+    public function kirimUlangAction(): Action
+    {
+        return AksiAkun::kirimUlang('kirimUlang', fn () => $this->akunPenghuni())->size('sm')->outlined();
+    }
+
+    public function aturUlangAction(): Action
+    {
+        return AksiAkun::aturUlang('aturUlang', fn () => $this->akunPenghuni())->size('sm')->outlined();
+    }
+
+    public function nonaktifkanAkunAction(): Action
+    {
+        return AksiAkun::nonaktifkan('nonaktifkanAkun', fn () => $this->akunPenghuni())->size('sm')->outlined();
+    }
+
+    public function aktifkanAkunAction(): Action
+    {
+        return AksiAkun::aktifkan('aktifkanAkun', fn () => $this->akunPenghuni())->size('sm')->outlined();
+    }
+
+    private function akunPenghuni(): ?User
+    {
+        return User::query()->where('tenant_id', $this->record->id)->first();
+    }
+
+    private function sewaAktif(): Lease
+    {
+        $lease = $this->record->activeOccupancy?->lease;
+        abort_unless($lease, 404);
+
+        return $lease;
+    }
+
+    private function unitAktif(): Unit
+    {
+        $unit = $this->record->activeOccupancy?->unit;
+        abort_unless($unit, 404);
+
+        return $unit;
+    }
+
     protected function getViewData(): array
     {
         /** @var Tenant $t */
-        $t = $this->record->load(['activeOccupancy.unit.property', 'activeOccupancy.lease.penanggungJawab']);
+        $t = $this->record->load(['activeOccupancy.unit.property', 'activeOccupancy.lease.penanggungJawab', 'activeOccupancy.lease.deposits.leaseService.service', 'vehicles', 'user']);
         $occ = $t->activeOccupancy;
         $leaseIds = $t->occupancies()->reorder()->pluck('lease_id')->filter()->unique()->values();
         $bills = Bill::query()->with(['lease.unit.property'])->whereIn('lease_id', $leaseIds)
@@ -182,6 +291,12 @@ class LihatPenghuni extends ViewRecord
             't' => $t,
             'occ' => $occ,
             'lease' => $occ?->lease,
+            'akun' => $t->user,
+            'pj' => $occ && $occ->lease->penanggung_jawab_id === $t->id,
+            'sewaAc' => $occ?->lease->leaseServices()->aktif()->whereHas('service', fn ($q) => $q->where('kunci_sistem', Service::SEWA_AC))->with('service')->first(),
+            'layananLain' => $occ ? $occ->lease->leaseServices()->aktif()->whereHas('service', fn ($q) => $q->whereNull('kunci_sistem'))->with('service')->get() : collect(),
+            'bisaTambahLayanan' => AksiSewa::opsiLayanan($occ?->lease) !== [],
+            'bisaTambahAc' => AksiSewa::bisaTambahAc($occ?->lease),
             'jenis' => DocumentType::query()->where('aktif', true)->orderBy('urutan')->get(),
             'dokumenAktif' => $dokumen->where('status', 'aktif')->keyBy('document_type_id'),
             'dokumenLama' => $dokumen->where('status', '!=', 'aktif')->values(),

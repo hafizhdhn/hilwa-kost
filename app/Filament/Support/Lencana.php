@@ -13,6 +13,8 @@ final class Lencana
 
     public const LABEL_KAMAR = ['terisi' => 'Terisi', 'kosong' => 'Kosong', 'perbaikan' => 'Perbaikan'];
 
+    public const WARNA_DEPOSIT = ['dipegang' => 'gray', 'belum_dibayar' => 'warning', 'belum_kembali' => 'danger', 'kembali' => 'success', 'tidak_ditagih' => 'gray'];
+
     public static function labelTagihan(string $s): string
     {
         return Bill::STATUS[$s] ?? $s;

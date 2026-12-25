@@ -42,7 +42,7 @@ final class TenancyService
 
     /**
      * @param  array<string, mixed>  $data
-     *                                      ac: null, 'sewa' (sewa AC), atau 'sendiri' (penghuni membawa AC); kendaraan: daftar kendaraan
+     *                                      ac: null, 'sewa' (sewa AC), atau 'sendiri' (penghuni membawa AC); layanan: id layanan lain; kendaraan: daftar kendaraan
      * @param  list<array{document_type_id: int, berkas: UploadedFile|string}>  $dokumen
      * @return array{tenant: Tenant, lease: Lease, bills: list<Bill>, gabung: bool}
      */
@@ -131,6 +131,9 @@ final class TenancyService
                     'catatan' => $data['catatan_sewa'] ?? null,
                 ]);
                 $this->aturAc($lease, $unit, $data['ac'] ?? null, $tanggalMasuk, $oleh);
+                foreach (Service::query()->aktif()->whereNull('kunci_sistem')->whereKey(array_map(intval(...), (array) ($data['layanan'] ?? [])))->orderBy('id')->get() as $l) {
+                    $this->layanan->pasang($lease, $l, $tanggalMasuk, $oleh);
+                }
                 $bills = $this->billing->buatTagihanAwal($lease, $data['tanggal_cicilan'] ?? null);
                 if ($deposit < 0) {
                     throw ValidationException::withMessages(['deposit_jumlah' => 'Deposit tidak boleh kurang dari 0.']);
@@ -285,6 +288,7 @@ final class TenancyService
                     ->whereDate('periode_mulai', '<=', $tanggal->toDateString())
                     ->whereDate('periode_selesai', '>=', $tanggal->toDateString())->get();
                 $acDisewa = $leaseLama->leaseServices()->aktif()->whereHas('service', fn ($q) => $q->where('kunci_sistem', Service::SEWA_AC))->exists();
+                $layananLain = $leaseLama->leaseServices()->aktif()->whereHas('service', fn ($q) => $q->whereNull('kunci_sistem'))->with('service', 'deposit')->get();
                 $this->tutupSewa($leaseLama, $tanggal, 'Penghuni pindah kamar');
                 if ($data['penanganan'] === 'batalkan') {
                     foreach ($berjalan as $b) {
@@ -336,6 +340,9 @@ final class TenancyService
                 if (! $acIkut && $tujuan->status_ac === 'sewaan') {
                     $this->layanan->pasang($leaseBaru, Service::sistem(Service::SEWA_AC), $tanggal, $oleh);
                 }
+                if ($lainnya->isEmpty()) {
+                    $this->layanan->pindahkanLain($layananLain, $leaseBaru, $oleh);
+                }
                 if ($lainnya->isEmpty() && $occ->unit->status_ac === 'penghuni' && $tujuan->property->jenis === Property::KOST && $tujuan->status_ac === 'tanpa') {
                     $this->harga->terapkanStatusAc($tujuan, 'penghuni', $oleh);
                 }
@@ -366,8 +373,8 @@ final class TenancyService
     }
 
     /**
-     * @param  array{tanggal: string, reason_id: int, keterangan?: string|null, deposit?: array<int, array{potongan?: int, dikembalikan?: int, alasan_potongan?: string|null}>, metode?: string|null, tanggal_deposit?: string|null, pj_pengganti_id?: int|null}  $data
-     *                                 deposit: hanya deposit yang dicentang sudah dikembalikan, dengan kunci id deposit
+     * @param  array{tanggal: string, reason_id: int, keterangan?: string|null, deposit?: array<int, array{potongan?: int, dikembalikan?: int, alasan_potongan?: string|null, tanggal?: string, metode?: string, bukti?: list<UploadedFile|string>}>, metode?: string|null, tanggal_deposit?: string|null, pj_pengganti_id?: int|null}  $data
+     *                                                                                                                                                                                                                                                                                                                                         deposit: hanya deposit yang dicentang sudah dikembalikan, dengan kunci id deposit
      * @param  list<UploadedFile|string>  $bukti
      * @return array{tagihan_dibatalkan: int, tunggakan: int, deposit_dikembalikan: int}
      */
@@ -410,10 +417,10 @@ final class TenancyService
                     if (! $deposit) {
                         throw ValidationException::withMessages(['deposit' => 'Deposit tidak ditemukan di sewa ini.']);
                     }
-                    $dikembalikan += $this->deposit->kembalikan($deposit, $d + [
+                    $dikembalikan += $this->deposit->kembalikan($deposit, Arr::except($d, 'bukti') + [
                         'tanggal' => $data['tanggal_deposit'] ?? min($tanggal, CarbonImmutable::today('Asia/Jakarta'))->toDateString(),
                         'metode' => $data['metode'] ?? 'tunai',
-                    ], $bukti, $oleh)->dikembalikan;
+                    ], $d['bukti'] ?? $bukti, $oleh)->dikembalikan;
                 }
             }
 
