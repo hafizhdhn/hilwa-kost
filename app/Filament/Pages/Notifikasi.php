@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Notifications\PemberitahuanSistem;
+use App\Support\Halaman;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -98,7 +99,7 @@ class Notifikasi extends Page
     protected function getViewData(): array
     {
         return [
-            'daftar' => auth()->user()->notifications()->when($this->tampil === 'belum', fn ($q) => $q->whereNull('read_at'))->latest()->paginate(20),
+            'daftar' => Halaman::bagi(auth()->user()->notifications()->when($this->tampil === 'belum', fn ($q) => $q->whereNull('read_at'))->orderBy('id')),
             'belum' => auth()->user()->unreadNotifications()->count(),
         ];
     }

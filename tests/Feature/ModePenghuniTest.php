@@ -57,15 +57,15 @@ it('menampilkan sebagian, lunas, dan jatuh tempo berikutnya', function () {
     $this->get("/penghuni/tagihan/{$b->kode}")->assertDontSee('QRIS')->assertDontSee('salah catat');
 });
 
-it('menyaring tagihan per tahun, 12 per halaman, dan mengabaikan tahun yang tidak ada', function () {
+it('menyaring tagihan per tahun, 15 per halaman, dan mengabaikan tahun yang tidak ada', function () {
     ['user' => $u, 'lease' => $l] = akunPenghuni('A1', '3171000000000001', 'Siti', '081234567890');
-    app(BillingService::class)->lengkapiTagihan($l, hari('2027-12-20'));
+    app(BillingService::class)->lengkapiTagihan($l, hari('2028-03-20'));
     $this->actingAs($u);
-    $this->get('/penghuni/tagihan')->assertSee('Menampilkan 12 dari 14 tagihan');
-    $this->get('/penghuni/tagihan?page=2')->assertSee('Menampilkan 2 dari 14 tagihan')->assertSee('Desember 2026');
+    $this->get('/penghuni/tagihan')->assertSee('Menampilkan 15 dari 17 tagihan');
+    $this->get('/penghuni/tagihan?page=2')->assertSee('Menampilkan 2 dari 17 tagihan')->assertSee('Desember 2026');
     $this->get('/penghuni/tagihan?tahun=2026')->assertSee('Menampilkan 1 dari 1 tagihan')->assertDontSee('Maret 2027');
     foreach (['tahun=1999', 'tahun=abc', 'tahun[]=2026', 'tahun=9999999999'] as $q) {
-        $this->get('/penghuni/tagihan?'.$q)->assertOk()->assertSee('dari 14 tagihan');
+        $this->get('/penghuni/tagihan?'.$q)->assertOk()->assertSee('dari 17 tagihan');
     }
 });
 

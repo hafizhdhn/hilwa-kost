@@ -64,20 +64,6 @@
         </table>
     </div>
 
-    <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <p class="text-sm text-redup">Menampilkan {{ $h->count() }} dari {{ $h->total() }} tagihan</p>
-        @if ($h->hasPages())
-            <nav class="flex items-center gap-1" aria-label="Halaman tagihan">
-                @php($bulat = 'grid size-11 place-items-center rounded-full ')
-                @if ($h->onFirstPage())<span class="{{ $bulat }} border border-garis text-garis" aria-hidden="true"><x-heroicon-o-chevron-left class="size-4" /></span>
-                @else<a href="{{ $h->previousPageUrl() }}" rel="prev" aria-label="Halaman sebelumnya" class="{{ $bulat }} border border-[#8B857B] bg-white text-judul hover:bg-krem"><x-heroicon-o-chevron-left class="size-4" aria-hidden="true" /></a>@endif
-                @foreach (range(max(1, $h->currentPage() - 2), min($h->lastPage(), $h->currentPage() + 2)) as $n)
-                    <a href="{{ $h->url($n) }}" @if ($n === $h->currentPage()) aria-current="page" @endif aria-label="Halaman {{ $n }}" class="{{ $bulat }} text-sm font-semibold {{ $n === $h->currentPage() ? 'bg-emas-600 text-white' : 'text-judul hover:bg-white' }}">{{ $n }}</a>
-                @endforeach
-                @if ($h->hasMorePages())<a href="{{ $h->nextPageUrl() }}" rel="next" aria-label="Halaman berikutnya" class="{{ $bulat }} border border-[#8B857B] bg-white text-judul hover:bg-krem"><x-heroicon-o-chevron-right class="size-4" aria-hidden="true" /></a>
-                @else<span class="{{ $bulat }} border border-garis text-garis" aria-hidden="true"><x-heroicon-o-chevron-right class="size-4" /></span>@endif
-            </nav>
-        @endif
-    </div>
+    @include('partials.halaman', ['h' => $h, 'satuan' => 'tagihan'])
 @endif
 @endsection

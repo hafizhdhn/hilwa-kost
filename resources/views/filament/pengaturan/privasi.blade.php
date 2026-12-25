@@ -39,6 +39,7 @@
                             </tbody>
                         </table>
                     </div>
+                    @include('filament.komponen.halaman', ['daftar' => $diperpanjang])
                 @endif
             </section>
 
@@ -70,6 +71,7 @@
                             </tbody>
                         </table>
                     </div>
+                    @include('filament.komponen.halaman', ['daftar' => $akanDihapus])
                 @endif
             </section>
         </div>

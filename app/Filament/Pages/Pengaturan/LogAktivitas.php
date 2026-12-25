@@ -168,8 +168,6 @@ class LogAktivitas extends Page implements HasTable
         return $table
             ->query(Activity::query()->with(['causer', 'subject']))
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('created_at')->orderByDesc('id'))
-            ->defaultPaginationPageOption(25)
-            ->paginationPageOptions([25, 50, 100])
             ->columns([
                 TextColumn::make('created_at')->label('Waktu')->formatStateUsing(fn ($state) => Format::waktu($state))->wrap(false),
                 TextColumn::make('pengguna')->label('Pengguna')->state(fn (Activity $record) => $record->causer?->nama ?? 'Sistem'),

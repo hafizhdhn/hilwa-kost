@@ -13,6 +13,7 @@ use App\Models\UnitType;
 use App\Services\HargaService;
 use App\Services\MasterDataService;
 use App\Support\Format;
+use App\Support\Halaman;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -28,10 +29,13 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Arr;
 use Livewire\Attributes\Url;
+use Livewire\WithPagination;
 
 /** P32 Master Data: harga kamar, layanan tambahan, fasilitas, dan alasan (FR-69 sampai FR-71, FR-75). */
 class MasterData extends Page
 {
+    use WithPagination;
+
     protected string $view = 'filament.sistem.master-data';
 
     protected static ?string $slug = 'master-data';
@@ -61,8 +65,6 @@ class MasterData extends Page
 
     public string $cari = '';
 
-    public bool $semuaKamar = false;
-
     public static function canAccess(): bool
     {
         return (bool) auth()->user()?->isPengurus();
@@ -85,14 +87,19 @@ class MasterData extends Page
         abort_unless(isset(self::TAB[$tab]), 404);
         $this->tab = $tab;
         $this->cari = '';
-        $this->semuaKamar = false;
+        $this->resetPage('daftar');
     }
 
     public function pilih(string $jenis, int $id): void
     {
         abort_unless(in_array($jenis, ['tipe', 'layanan'], true), 404);
         $this->{$jenis} = $id;
-        $this->semuaKamar = false;
+        $this->resetPage('kamar');
+    }
+
+    public function updatedCari(): void
+    {
+        $this->resetPage('daftar');
     }
 
     private function tipeTerpilih(): UnitType
@@ -351,8 +358,8 @@ class MasterData extends Page
 
         return match ($this->tab) {
             'layanan' => $this->dataLayanan($hari, $cocok),
-            'fasilitas' => ['fasilitas' => $cocok(Facility::query())->withCount('units')->orderByDesc('aktif')->orderBy('nama')->get()],
-            'alasan' => ['alasan' => Reason::query()->orderBy('sistem')->orderByDesc('aktif')->orderBy('id')->get()->groupBy('jenis')],
+            'fasilitas' => ['fasilitas' => Halaman::bagi($cocok(Facility::query())->withCount('units')->orderByDesc('aktif')->orderBy('nama')->orderBy('id'), 'daftar')],
+            'alasan' => ['alasan' => collect([Reason::PINDAH, Reason::KELUAR])->mapWithKeys(fn ($j) => [$j => Halaman::bagi(Reason::query()->where('jenis', $j)->orderBy('sistem')->orderByDesc('aktif')->orderBy('id'), 'alasan-'.$j)])],
             default => $this->dataHarga($hari, $cocok),
         };
     }
@@ -361,13 +368,12 @@ class MasterData extends Page
     {
         $t = $this->tipeTerpilih();
         $kamar = Unit::query()->with('activeOccupancies.tenant', 'activeLease', 'property', 'type.riwayatHarga')->where('unit_type_id', $t->id)->where('aktif', true);
-        $total = (clone $kamar)->count();
 
         return [
-            'hari' => $hari, 't' => $t, 'total' => $total,
-            'daftar' => $cocok(UnitType::query())->with('riwayatHarga')->withCount(['units' => fn ($q) => $q->where('aktif', true)])->orderByDesc('aktif')->orderBy('id')->get(),
+            'hari' => $hari, 't' => $t,
+            'daftar' => Halaman::bagi($cocok(UnitType::query())->with('riwayatHarga')->withCount(['units' => fn ($q) => $q->where('aktif', true)])->orderByDesc('aktif')->orderBy('id'), 'daftar'),
             'jumlahKamar' => Unit::query()->aktif()->count(),
-            'kamar' => $kamar->orderBy('nomor')->when(! $this->semuaKamar, fn ($q) => $q->limit(10))->get(),
+            'kamar' => Halaman::bagi($kamar->orderBy('nomor')->orderBy('id'), 'kamar'),
             'properti' => Property::query()->where('jenis', $t->jenis_properti)->orderBy('id')->pluck('nama')->implode(', '),
         ];
     }
@@ -380,7 +386,7 @@ class MasterData extends Page
 
         return [
             'hari' => $hari, 'l' => $l, 'biaya' => $biaya,
-            'daftar' => $cocok(Service::query())->with('riwayatHarga')->orderByDesc('aktif')->orderBy('id')->get(),
+            'daftar' => Halaman::bagi($cocok(Service::query())->with('riwayatHarga')->orderByDesc('aktif')->orderBy('id'), 'daftar'),
             'jumlahAktif' => Service::query()->aktif()->count(),
             'terakhir' => $l->riwayatHarga->first(),
             'pertama' => array_values(array_filter([

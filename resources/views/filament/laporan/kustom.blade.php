@@ -80,6 +80,7 @@
                         <li class="px-4 py-3 text-sm text-gray-500">Belum ada template.</li>
                     @endforelse
                 </ul>
+                @include('filament.komponen.halaman', ['daftar' => $template])
                 <form wire:submit="simpanTemplate" class="mt-4 grid gap-2">
                     <label for="nama-template" class="text-sm font-medium text-gray-700">Nama template baru</label>
                     <div class="flex gap-2">

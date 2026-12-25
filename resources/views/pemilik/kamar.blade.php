@@ -48,4 +48,5 @@
         <p class="kartu text-redup sm:col-span-2 lg:col-span-3">Belum ada kamar.</p>
     @endforelse
 </div>
+@if ($units->hasPages())@include('partials.halaman', ['h' => $units, 'satuan' => 'kamar'])@endif
 @endsection

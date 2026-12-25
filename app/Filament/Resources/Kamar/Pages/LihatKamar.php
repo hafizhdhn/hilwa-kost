@@ -6,15 +6,19 @@ use App\Filament\Resources\Kamar\KamarResource;
 use App\Filament\Support\AksiSewa;
 use App\Models\Bill;
 use App\Models\Occupancy;
+use App\Support\Halaman;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\WithPagination;
 
 /** P03 Detail kamar. */
 class LihatKamar extends ViewRecord
 {
+    use WithPagination;
+
     protected static string $resource = KamarResource::class;
 
     protected string $view = 'filament.halaman.lihat-kamar';
@@ -78,7 +82,7 @@ class LihatKamar extends ViewRecord
             'bisaTambahAc' => $lease && AksiSewa::bisaTambahAc($lease),
             'berjalan' => $berjalan,
             'tunggakan' => $tagihan->filter(fn (Bill $b) => $b->isTerlambat()),
-            'riwayat' => Occupancy::query()->with('tenant')->where('unit_id', $u->id)->orderByDesc('mulai')->orderByDesc('id')->limit(20)->get(),
+            'riwayat' => Halaman::bagi(Occupancy::query()->with('tenant')->where('unit_id', $u->id)->orderByDesc('mulai')->orderByDesc('id'), 'riwayat'),
             'foto' => KamarResource::urlFoto($u->foto_path),
         ];
     }

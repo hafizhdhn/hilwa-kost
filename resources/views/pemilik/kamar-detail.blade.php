@@ -72,7 +72,7 @@
         </section>
 
         <section class="kartu" aria-labelledby="judul-sebelumnya">
-            <h2 id="judul-sebelumnya" class="text-xl font-semibold">Penghuni sebelumnya</h2>
+            <h2 id="judul-sebelumnya" class="scroll-mt-28 text-xl font-semibold">Penghuni sebelumnya</h2>
             <ul class="mt-4 divide-y divide-garis rounded-xl ring-1 ring-garis">
                 @forelse ($riwayat as $o)
                     <li class="flex items-center gap-4 px-5 py-4">
@@ -86,6 +86,7 @@
                     <li class="px-5 py-4 text-redup">Belum ada riwayat.</li>
                 @endforelse
             </ul>
+            @if ($riwayat->hasPages())@include('partials.halaman', ['h' => $riwayat, 'satuan' => 'penghuni', 'jangkar' => 'judul-sebelumnya'])@endif
         </section>
     </div>
 </div>

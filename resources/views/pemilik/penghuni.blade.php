@@ -53,11 +53,11 @@
     @endforelse
 </div>
 
-<div class="mt-10 grid gap-6 lg:grid-cols-2">
+<div class="mt-10 grid items-start gap-6 lg:grid-cols-2">
     <section class="kartu" aria-labelledby="judul-riwayat">
-        <h2 id="judul-riwayat" class="text-xl font-semibold">Riwayat tinggal</h2>
+        <h2 id="judul-riwayat" class="scroll-mt-28 text-xl font-semibold">Riwayat tinggal</h2>
         <ul class="mt-4 divide-y divide-garis rounded-xl ring-1 ring-garis">
-            @foreach ($tenant->occupancies as $h)
+            @foreach ($hunian as $h)
                 <li class="flex items-start gap-4 px-5 py-4">
                     <span class="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg bg-emas-100 text-emas-700" aria-hidden="true">
                         <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
@@ -69,11 +69,11 @@
                 </li>
             @endforeach
         </ul>
+        @if ($hunian->hasPages())@include('partials.halaman', ['h' => $hunian, 'satuan' => 'riwayat', 'jangkar' => 'judul-riwayat'])@endif
     </section>
 
     <section class="kartu" aria-labelledby="judul-bayar">
-        <h2 id="judul-bayar" class="text-xl font-semibold">Riwayat bayar</h2>
-        <p class="text-redup">6 terakhir</p>
+        <h2 id="judul-bayar" class="scroll-mt-28 text-xl font-semibold">Riwayat bayar</h2>
         <ul class="mt-3 divide-y divide-garis">
             @forelse ($pembayaran as $bayar)
                 <li class="flex items-center justify-between gap-4 py-3">
@@ -87,6 +87,7 @@
                 <li class="py-3 text-redup">Belum ada pembayaran.</li>
             @endforelse
         </ul>
+        @if ($pembayaran->hasPages())@include('partials.halaman', ['h' => $pembayaran, 'satuan' => 'pembayaran', 'jangkar' => 'judul-bayar'])@endif
     </section>
 </div>
 @endsection

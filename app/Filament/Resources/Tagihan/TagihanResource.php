@@ -12,6 +12,7 @@ use App\Services\Audit;
 use App\Services\BillingService;
 use App\Services\PaymentService;
 use App\Support\Format;
+use App\Support\Halaman;
 use App\Support\JadwalPengingat;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -327,7 +328,9 @@ class TagihanResource extends Resource
             ->modalHeading(fn (Bill $record) => 'Tagihan '.$record->kode)
             ->modalDescription(fn (Bill $record) => $record->lease->unit->namaLengkap().', '.($record->lease->penanggungJawab?->nama ?? '-').', '.$record->labelPeriode())
             ->modalContent(fn (Bill $record) => view('filament.komponen.detail-tagihan', [
-                'b' => $record->load(['items', 'payments.attachments', 'payments.pencatat', 'reminderLogs.user', 'waClickLogs.user']),
+                'b' => $record->load(['items', 'payments.attachments', 'payments.pencatat']),
+                'pengingat' => Halaman::bagi($record->reminderLogs()->with('user')->orderByDesc('id'), 'pengingat-'.$record->id),
+                'klikWa' => Halaman::bagi($record->waClickLogs()->with('user')->orderByDesc('id'), 'wa-'.$record->id),
             ]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')

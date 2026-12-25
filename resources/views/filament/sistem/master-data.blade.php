@@ -22,6 +22,7 @@
                 <p class="text-sm text-gray-500">Tidak ada tipe yang cocok.</p>
             @endforelse
         </div>
+        @include('filament.komponen.halaman', ['daftar' => $daftar])
         <div class="mt-4">{{ $this->tambahTipeAction }}</div>
     </section>
 
@@ -74,8 +75,8 @@
                     </tbody>
                 </table>
             </div>
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500"><p>Menampilkan {{ $kamar->count() }} dari {{ $total }} {{ $t->jenis_properti === 'kost' ? 'kamar' : 'unit' }}</p>
-                @if ($total > $kamar->count())<button type="button" wire:click="$set('semuaKamar', true)" class="min-h-11 font-semibold text-primary-700 hover:underline">Tampilkan semua</button>@endif</div>
+            @if ($kamar->hasPages())@include('filament.komponen.halaman', ['daftar' => $kamar])
+            @else<p class="mt-3 text-sm text-gray-500">{{ $kamar->total() }} {{ $t->jenis_properti === 'kost' ? 'kamar' : 'unit' }}</p>@endif
         @endif
         <div class="mt-5 flex gap-3 rounded-xl bg-sky-50 p-4 text-sm text-sky-950">
             <x-filament::icon icon="heroicon-o-information-circle" class="size-5 shrink-0 text-sky-700" />
@@ -97,6 +98,7 @@
                 <p class="text-sm text-gray-500">Tidak ada layanan yang cocok.</p>
             @endforelse
         </div>
+        @include('filament.komponen.halaman', ['daftar' => $daftar])
         <div class="mt-4">{{ $this->tambahLayananAction }}</div>
     </section>
     <section class="hk-kartu xl:col-span-2" aria-labelledby="judul-layanan" wire:key="layanan-{{ $l->id }}">
@@ -153,6 +155,7 @@
             </tbody>
         </table>
     </div>
+    @include('filament.komponen.halaman', ['daftar' => $fasilitas])
 </section>
 @else
 <div class="grid items-start gap-6 xl:grid-cols-2" wire:key="isi-alasan">
@@ -163,7 +166,7 @@
                 {{ ($this->tambahItemAction)(['kelas' => 'alasan', 'jenis' => $j]) }}
             </div>
             <ul class="mt-3 divide-y divide-gray-200">
-                @foreach ($alasan->get($j, collect()) as $i)
+                @foreach ($alasan[$j] as $i)
                     <li class="flex min-h-16 items-center justify-between gap-3 py-2 text-sm" wire:key="r-{{ $i->id }}">
                         <span><span class="font-semibold text-gray-950">{{ $i->nama }}</span>
                             @if ($i->sistem)<span class="block text-gray-500">Bawaan sistem, wajib isi keterangan</span>@elseif (! $i->aktif)<span class="block text-gray-500">Nonaktif</span>@endif</span>
@@ -172,6 +175,7 @@
                     </li>
                 @endforeach
             </ul>
+            @include('filament.komponen.halaman', ['daftar' => $alasan[$j]])
         </section>
     @endforeach
 </div>

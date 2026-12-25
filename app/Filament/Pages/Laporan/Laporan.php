@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Laporan;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Services\ReportService;
+use App\Support\Halaman;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -67,7 +68,7 @@ class Laporan extends Page
         /** @var Collection<int, Income|Expense> $transaksi */
         $transaksi = $r['pemasukan']->concat($r['pengeluaran'])
             ->sortBy([fn ($a, $b) => $b->tanggal <=> $a->tanggal, fn ($a, $b) => $b->id <=> $a->id])->values();
-        $perHal = 10;
+        $perHal = Halaman::UKURAN;
         $jumlahHal = max(1, (int) ceil($transaksi->count() / $perHal));
         $this->hal = min($this->hal, $jumlahHal);
 

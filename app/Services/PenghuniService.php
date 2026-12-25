@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\PemberitahuanSistem;
 use App\Support\Format;
+use App\Support\Halaman;
 use App\Support\JadwalTagihan;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -22,8 +23,6 @@ use Illuminate\Support\Facades\Notification;
  */
 final class PenghuniService
 {
-    public const PER_HALAMAN = 12;
-
     private const BATAS_COBA = 10;
 
     public function __construct(private readonly PopupService $popup, private readonly BillingService $billing) {}
@@ -128,8 +127,8 @@ final class PenghuniService
                 'jumlah' => $belum->count(), 'total' => $belum->sum(fn (Bill $b) => $b->sisa()),
                 'terdekat' => $belum->first()?->jatuh_tempo->toDateString(), 'sisa_hari' => $belum->isEmpty() ? null : PopupService::sisaHari($belum->first(), $hariIni),
             ],
-            'halaman' => $this->tagihanSaya($user)->when($tahun, fn ($q) => $q->whereYear('jatuh_tempo', $tahun))
-                ->orderByDesc('jatuh_tempo')->orderByDesc('id')->paginate(self::PER_HALAMAN)->withQueryString()
+            'halaman' => Halaman::bagi($this->tagihanSaya($user)->when($tahun, fn ($q) => $q->whereYear('jatuh_tempo', $tahun))
+                ->orderByDesc('jatuh_tempo')->orderByDesc('id'))
                 ->through(fn (Bill $b) => $this->ringkas($b, $hariIni)),
         ];
     }

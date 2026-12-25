@@ -2,10 +2,11 @@
     $F = \App\Support\Format::class;
     $hari = \Carbon\CarbonImmutable::today('Asia/Jakarta');
     $berlaku = \App\Models\PriceHistory::berlakuPada($induk->riwayatHarga, $hari);
+    $riwayat = \App\Support\Halaman::bagi($induk->riwayatHarga()->with('pengubah'), 'harga-'.$induk->getMorphClass().'-'.$induk->id);
 @endphp
 <div class="grid gap-4">
     <ul class="divide-y divide-gray-200 text-sm">
-        @foreach ($induk->riwayatHarga as $r)
+        @foreach ($riwayat as $r)
             <li class="flex flex-wrap items-start justify-between gap-3 py-4">
                 <div>
                     @if (isset($r->nilai['harga_default']))
@@ -24,5 +25,6 @@
             </li>
         @endforeach
     </ul>
+    @include('filament.komponen.halaman', ['daftar' => $riwayat])
     <p class="text-sm text-gray-500">Riwayat tidak bisa diubah atau dihapus.</p>
 </div>

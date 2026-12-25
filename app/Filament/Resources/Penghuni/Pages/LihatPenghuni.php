@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\KendaraanService;
 use App\Services\TenancyService;
+use App\Support\Halaman;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
@@ -32,11 +33,13 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Crypt;
+use Livewire\WithPagination;
 
 /** P07 Detail penghuni: profil, dokumen, riwayat hunian, tagihan dan pembayaran (FR-12 sampai FR-16). */
 class LihatPenghuni extends ViewRecord
 {
     use TautanAkun;
+    use WithPagination;
 
     protected static string $resource = PenghuniResource::class;
 
@@ -283,9 +286,8 @@ class LihatPenghuni extends ViewRecord
         $t = $this->record->load(['activeOccupancy.unit.property', 'activeOccupancy.lease.penanggungJawab', 'activeOccupancy.lease.deposits.leaseService.service', 'vehicles', 'user']);
         $occ = $t->activeOccupancy;
         $leaseIds = $t->occupancies()->reorder()->pluck('lease_id')->filter()->unique()->values();
-        $bills = Bill::query()->with(['lease.unit.property'])->whereIn('lease_id', $leaseIds)
-            ->where('status', '!=', 'dibatalkan')->orderByDesc('jatuh_tempo')->orderByDesc('cicilan_ke')->limit(36)->get();
-        $dokumen = $t->documents()->with(['type', 'uploader'])->where('status', '!=', 'dihapus')->orderBy('document_type_id')->orderByDesc('versi')->get();
+        $bills = Bill::query()->whereIn('lease_id', $leaseIds);
+        $dokumen = $t->documents()->with(['type', 'uploader'])->orderBy('document_type_id')->orderByDesc('versi')->orderByDesc('id');
 
         return [
             't' => $t,
@@ -298,14 +300,14 @@ class LihatPenghuni extends ViewRecord
             'bisaTambahLayanan' => AksiSewa::opsiLayanan($occ?->lease) !== [],
             'bisaTambahAc' => AksiSewa::bisaTambahAc($occ?->lease),
             'jenis' => DocumentType::query()->where('aktif', true)->orderBy('urutan')->get(),
-            'dokumenAktif' => $dokumen->where('status', 'aktif')->keyBy('document_type_id'),
-            'dokumenLama' => $dokumen->where('status', '!=', 'aktif')->values(),
-            'logAkses' => $t->accessLogs()->with(['user', 'document.type'])->limit(15)->get(),
-            'riwayat' => $t->occupancies()->with('unit.property')->get(),
-            'tagihan' => $bills,
-            'pembayaran' => Payment::query()->with(['bill', 'attachments'])->whereIn('bill_id', Bill::query()->whereIn('lease_id', $leaseIds)->select('id'))
-                ->orderByDesc('tanggal')->orderByDesc('id')->limit(30)->get(),
-            'pengingat' => ReminderLog::query()->with(['bill', 'user'])->whereIn('bill_id', $bills->pluck('id'))->latest('id')->limit(15)->get(),
+            'dokumenAktif' => (clone $dokumen)->where('status', 'aktif')->get()->keyBy('document_type_id'),
+            'dokumenLama' => Halaman::bagi((clone $dokumen)->whereNotIn('status', ['aktif', 'dihapus']), 'dokumen'),
+            'logAkses' => Halaman::bagi($t->accessLogs()->with(['user', 'document.type'])->orderByDesc('id'), 'akses'),
+            'riwayat' => Halaman::bagi($t->occupancies()->with('unit.property'), 'hunian'),
+            'tagihan' => Halaman::bagi((clone $bills)->with(['lease.unit.property'])->where('status', '!=', 'dibatalkan')->orderByDesc('jatuh_tempo')->orderByDesc('cicilan_ke')->orderByDesc('id'), 'tagihan'),
+            'pembayaran' => Halaman::bagi(Payment::query()->with(['bill', 'attachments'])->whereIn('bill_id', (clone $bills)->select('id'))
+                ->orderByDesc('tanggal')->orderByDesc('id'), 'pembayaran'),
+            'pengingat' => Halaman::bagi(ReminderLog::query()->with(['bill', 'user'])->whereIn('bill_id', (clone $bills)->where('status', '!=', 'dibatalkan')->select('id'))->latest('id'), 'pengingat'),
         ];
     }
 }

@@ -263,8 +263,7 @@ class KamarResource extends Resource
             ])
             ->recordUrl(fn (Unit $record) => self::getUrl('view', ['record' => $record]))
             ->emptyStateHeading('Belum ada kamar')
-            ->emptyStateDescription('Tambahkan kamar pertama.')
-            ->paginated([30, 60, 'all'])->defaultPaginationPageOption(30);
+            ->emptyStateDescription('Tambahkan kamar pertama.');
 
         if ($denah) {
             return $table

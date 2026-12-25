@@ -1,8 +1,8 @@
 @php
     $F = \App\Support\Format::class;
     $B = \App\Http\Controllers\BerkasController::class;
-    $riwayat = \Spatie\Activitylog\Models\Activity::query()->with('causer')
-        ->where('subject_type', $t->getMorphClass())->where('subject_id', $t->getKey())->latest('id')->limit(20)->get();
+    $riwayat = \App\Support\Halaman::bagi(\Spatie\Activitylog\Models\Activity::query()->with('causer')
+        ->where('subject_type', $t->getMorphClass())->where('subject_id', $t->getKey())->latest('id'), 'riwayat-'.$t->getKey());
     $label = ['tanggal' => 'Tanggal', 'jumlah' => 'Jumlah', 'metode' => 'Metode', 'category_id' => 'Kategori', 'property_id' => 'Properti', 'unit_id' => 'Kamar', 'tenant_id' => 'Penghuni', 'dibayar_ke' => 'Dibayar ke', 'keterangan' => 'Keterangan'];
     $nilai = function (string $k, $v) use ($F) {
         if (! is_scalar($v) || $v === '') {
@@ -66,5 +66,6 @@
                 <li class="py-2.5 text-gray-500">Belum ada riwayat.</li>
             @endforelse
         </ul>
+        @include('filament.komponen.halaman', ['daftar' => $riwayat])
     </section>
 </div>

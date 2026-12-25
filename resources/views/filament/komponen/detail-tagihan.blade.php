@@ -50,7 +50,7 @@
     <section>
         <p class="hk-label">Pengingat</p>
         <ul class="mt-2 divide-y divide-gray-100">
-            @forelse ($b->reminderLogs->sortByDesc('id') as $r)
+            @forelse ($pengingat as $r)
                 <li class="flex flex-wrap justify-between gap-2 py-2.5">
                     <span>{{ \App\Support\JadwalPengingat::label($r->jenis, (int) $r->hari) }} ke {{ $r->user?->nama ?? '-' }} lewat {{ \App\Models\ReminderLog::KANAL[$r->kanal] ?? $r->kanal }}</span>
                     <span class="text-gray-500">{{ \App\Models\ReminderLog::STATUS[$r->status] ?? $r->status }}, {{ $F::tanggal($r->tanggal) }}</span>
@@ -58,13 +58,17 @@
             @empty
                 <li class="py-2.5 text-gray-500">Belum ada pengingat.</li>
             @endforelse
-            @foreach ($b->waClickLogs->sortByDesc('id') as $w)
+        </ul>
+        @include('filament.komponen.halaman', ['daftar' => $pengingat])
+        <ul class="mt-4 divide-y divide-gray-100">
+            @foreach ($klikWa as $w)
                 <li class="flex flex-wrap justify-between gap-2 py-2.5">
                     <span>Tombol Ingatkan via WA ditekan {{ $w->user?->nama ?? '-' }}</span>
                     <span class="text-gray-500">{{ $F::waktu($w->created_at) }}</span>
                 </li>
             @endforeach
         </ul>
-        <p class="mt-2 text-xs text-gray-500">Tombol WA hanya membuka WhatsApp. Tercatat sebagai diingatkan via WA, bukan bukti pesan terkirim.</p>
+        @include('filament.komponen.halaman', ['daftar' => $klikWa])
+        <p class="mt-4 text-xs text-gray-500">Tombol WA hanya membuka WhatsApp. Tercatat sebagai diingatkan via WA, bukan bukti pesan terkirim.</p>
     </section>
 </div>

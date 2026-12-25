@@ -59,7 +59,6 @@ class JenisDokumen extends Page implements HasTable
             ->reorderable('urutan')
             ->reorderRecordsTriggerAction(fn (Action $action, bool $isReordering) => $action->button()->color('gray')->outlined()
                 ->label($isReordering ? 'Selesai mengatur urutan' : 'Atur urutan'))
-            ->paginated(false)
             ->columns([
                 TextColumn::make('nama')->label('Jenis dokumen')->weight('medium')
                     ->icon(fn (DocumentType $record) => $record->wajib ? Heroicon::OutlinedIdentification : Heroicon::OutlinedDocumentText)

@@ -31,9 +31,11 @@ use App\Policies\BillPolicy;
 use App\Policies\TanpaHapusPolicy;
 use App\Policies\TenantPolicy;
 use App\Services\Audit;
+use App\Support\Halaman;
 use App\Support\ParserHtmlLama;
 use Dom\HTMLDocument;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
+use Filament\Tables\Table;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -96,6 +98,9 @@ class AppServiceProvider extends ServiceProvider
             'deposit' => Deposit::class,
             'vehicle' => Vehicle::class,
         ]);
+
+        // Semua tabel panel: 15 data per halaman, tanpa pilihan jumlah lain.
+        Table::configureUsing(fn (Table $table) => $table->paginated([Halaman::UKURAN])->defaultPaginationPageOption(Halaman::UKURAN)->enforcePaginationPageOptions());
 
         if ($this->app->isProduction()) {
             URL::forceScheme('https');

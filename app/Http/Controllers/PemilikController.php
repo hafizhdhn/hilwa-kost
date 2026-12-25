@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\DashboardService;
 use App\Services\ReportService;
+use App\Support\Halaman;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ class PemilikController extends Controller
 
         return $this->tampil('pemilik.beranda', [
             'r' => $this->dasbor->ringkasan(),
-            'segera' => $this->dasbor->akanJatuhTempo(35, 3),
+            'segera' => $this->dasbor->kueriAkanJatuhTempo()->limit(3)->get(),
             'telatJumlah' => $terlambat->pluck('lease.unit_id')->unique()->count(),
             'telatTotal' => (int) $terlambat->sum(fn (Bill $b) => $b->sisa()),
         ]);
@@ -48,12 +49,12 @@ class PemilikController extends Controller
     {
         $jenis = $request->query('jenis') === Property::KONTRAKAN ? Property::KONTRAKAN : Property::KOST;
         $hari = CarbonImmutable::today('Asia/Jakarta')->toDateString();
-        $units = Unit::query()->aktif()
+        $units = Halaman::bagi(Unit::query()->aktif()
             ->whereHas('property', fn ($q) => $q->where('jenis', $jenis))
             ->with(['property', 'activeOccupancies.tenant', 'activeLease'])
             ->withCount(['activeOccupancies'])
             ->withExists(['leases as ada_telat' => fn ($q) => $q->where('status', 'aktif')->whereHas('bills', fn ($b) => $b->whereIn('status', Bill::BELUM_LUNAS)->whereDate('jatuh_tempo', '<', $hari))])
-            ->orderBy('lantai')->orderBy('nomor')->get();
+            ->orderBy('lantai')->orderBy('nomor')->orderBy('id'));
 
         return $this->tampil('pemilik.kamar', compact('units', 'jenis'));
     }
@@ -63,8 +64,8 @@ class PemilikController extends Controller
         Gate::authorize('view', $unit);
         $unit->load(['property', 'activeLease.penanggungJawab', 'activeOccupancies.tenant']);
         $tagihan = $unit->activeLease?->bills()->whereIn('status', Bill::BELUM_LUNAS)->orderBy('jatuh_tempo')->first();
-        $riwayat = Occupancy::query()->with('tenant')->where('unit_id', $unit->id)->whereNotNull('selesai')
-            ->orderByDesc('selesai')->limit(5)->get();
+        $riwayat = Halaman::bagi(Occupancy::query()->with('tenant')->where('unit_id', $unit->id)->whereNotNull('selesai')
+            ->orderByDesc('selesai')->orderByDesc('id'));
 
         return $this->tampil('pemilik.kamar-detail', compact('unit', 'tagihan', 'riwayat'));
     }
@@ -72,20 +73,21 @@ class PemilikController extends Controller
     public function penghuni(Tenant $tenant): View
     {
         Gate::authorize('view', $tenant);
-        $tenant->load(['activeOccupancy.unit.property', 'activeDocuments.type', 'occupancies.unit']);
-        $pembayaran = Payment::query()->with('bill.lease.unit')
+        $tenant->load(['activeOccupancy.unit.property', 'activeDocuments.type']);
+        $hunian = Halaman::bagi($tenant->occupancies()->with('unit'), 'hunian');
+        $pembayaran = Halaman::bagi(Payment::query()->with('bill.lease.unit')
             ->where('status', 'aktif')
             ->whereHas('bill.lease.occupancies', fn ($q) => $q->where('tenant_id', $tenant->id))
-            ->orderByDesc('tanggal')->orderByDesc('id')->limit(6)->get();
+            ->orderByDesc('tanggal')->orderByDesc('id'), 'bayar');
 
-        return $this->tampil('pemilik.penghuni', compact('tenant', 'pembayaran'));
+        return $this->tampil('pemilik.penghuni', compact('tenant', 'hunian', 'pembayaran'));
     }
 
     public function tagihan(): View
     {
         return $this->tampil('pemilik.tagihan', [
-            'terlambat' => $this->dasbor->terlambat(),
-            'segera' => $this->dasbor->akanJatuhTempo(35),
+            'terlambat' => Halaman::bagi($this->dasbor->kueriTerlambat(), 'terlambat'),
+            'segera' => Halaman::bagi($this->dasbor->kueriAkanJatuhTempo(), 'segera'),
             'hariIni' => CarbonImmutable::today('Asia/Jakarta'),
         ]);
     }

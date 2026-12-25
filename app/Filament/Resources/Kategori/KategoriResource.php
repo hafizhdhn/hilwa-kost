@@ -45,7 +45,6 @@ class KategoriResource extends Resource
                 'expenses' => fn ($q) => $q->withTrashed(),
             ]))
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('aktif')->orderByRaw("case when nama = 'Lainnya' then 1 else 0 end")->orderBy('nama'))
-            ->paginated(false)
             ->columns([
                 TextColumn::make('nama')->label('Nama kategori')->weight('semibold')
                     ->description(fn (Category $record) => $record->sistem ? 'Kategori sistem, terisi otomatis' : null),

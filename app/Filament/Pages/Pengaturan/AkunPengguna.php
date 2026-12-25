@@ -116,7 +116,6 @@ class AkunPengguna extends Page implements HasTable
         return $table
             ->query(User::query()->with('tenant.activeOccupancy.unit'))
             ->defaultSort(fn (Builder $query) => $query->orderByRaw("case peran when 'pengurus' then 0 when 'pemilik' then 1 else 2 end")->orderByDesc('aktif')->orderBy('nama'))
-            ->paginated([10, 25, 50])->defaultPaginationPageOption(10)
             ->searchPlaceholder('Cari nama, nomor HP, atau kamar')
             ->filters([
                 SelectFilter::make('peran')->label('Peran')->options(User::LABEL_PERAN),

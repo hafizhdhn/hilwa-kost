@@ -230,6 +230,7 @@
                         <li class="py-2.5 text-gray-500">Belum ada versi lama.</li>
                     @endforelse
                 </ul>
+                @include('filament.komponen.halaman', ['daftar' => $dokumenLama])
             </section>
             <section class="hk-kartu">
                 <p class="hk-label">Log akses dokumen</p>
@@ -244,6 +245,7 @@
                         <li class="py-2.5 text-gray-500">Belum ada akses.</li>
                     @endforelse
                 </ul>
+                @include('filament.komponen.halaman', ['daftar' => $logAkses])
             </section>
         </div>
     </div>
@@ -268,6 +270,7 @@
                     <li class="text-sm text-gray-500">Belum ada riwayat.</li>
                 @endforelse
             </ol>
+            @include('filament.komponen.halaman', ['daftar' => $riwayat])
         </section>
     </div>
 
@@ -298,6 +301,7 @@
                     @endforelse
                 </tbody>
             </table>
+            @include('filament.komponen.halaman', ['daftar' => $tagihan])
         </section>
 
         <div class="grid gap-6 xl:grid-cols-2">
@@ -324,6 +328,7 @@
                         <li class="py-2.5 text-gray-500">Belum ada pembayaran.</li>
                     @endforelse
                 </ul>
+                @include('filament.komponen.halaman', ['daftar' => $pembayaran])
             </section>
             <section class="hk-kartu">
                 <p class="hk-label">Pengingat terkirim</p>
@@ -339,6 +344,7 @@
                         <li class="py-2.5 text-gray-500">Belum ada pengingat.</li>
                     @endforelse
                 </ul>
+                @include('filament.komponen.halaman', ['daftar' => $pengingat])
             </section>
         </div>
     </div>

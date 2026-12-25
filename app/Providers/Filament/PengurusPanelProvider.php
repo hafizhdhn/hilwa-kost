@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\AvatarInisial;
+use App\Filament\Livewire\LaciNotifikasi;
 use App\Filament\Pages\ProfilSaya;
 use App\Http\Middleware\AlihkanPemilik;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -72,7 +73,7 @@ class PengurusPanelProvider extends PanelProvider
                 NavigationGroup::make('Uang'),
                 NavigationGroup::make('Sistem'),
             ])
-            ->databaseNotifications()
+            ->databaseNotifications(livewireComponent: LaciNotifikasi::class)
             ->databaseNotificationsPolling('60s')
             ->globalSearch()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])

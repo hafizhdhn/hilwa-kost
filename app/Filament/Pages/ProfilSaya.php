@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Services\Audit;
+use App\Support\Halaman;
 use App\Support\NomorWa;
 use App\Support\PerangkatTepercaya;
 use Filament\Actions\Action;
@@ -18,10 +19,13 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Livewire\WithPagination;
 
 /** P27 Profil dan keamanan saya (FR-02, FR-03, FR-26, FR-53). */
 class ProfilSaya extends EditProfile
 {
+    use WithPagination;
+
     public static function getSlug(?Panel $panel = null): string
     {
         return 'profil';
@@ -98,9 +102,9 @@ class ProfilSaya extends EditProfile
         $user = Filament::auth()->user();
 
         return [
-            'sesi' => DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->get(),
+            'sesi' => Halaman::bagi(DB::table('sessions')->where('user_id', $user->id)->orderByDesc('last_activity')->orderBy('id'), 'sesi'),
             'sesiIni' => session()->getId(),
-            'push' => $user->pushSubscriptions()->latest()->get(),
+            'push' => Halaman::bagi($user->pushSubscriptions()->latest()->orderByDesc('id'), 'push'),
         ];
     }
 

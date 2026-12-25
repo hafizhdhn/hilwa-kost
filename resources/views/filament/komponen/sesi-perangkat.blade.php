@@ -21,9 +21,10 @@
                 <li class="px-4 py-3 text-sm text-gray-500">Tidak ada data sesi.</li>
             @endforelse
         </ul>
+        @include('filament.komponen.halaman', ['daftar' => $sesi])
     </div>
     <div>
-        <p class="hk-label mb-2">Penerima notifikasi push ({{ $push->count() }} perangkat)</p>
+        <p class="hk-label mb-2">Penerima notifikasi push ({{ $push->total() }} perangkat)</p>
         <ul class="divide-y divide-gray-200 rounded-xl ring-1 ring-gray-200">
             @forelse ($push as $p)
                 <li class="flex items-center justify-between gap-2 px-4 py-3 text-sm">
@@ -34,6 +35,7 @@
                 <li class="px-4 py-3 text-sm text-gray-500">Belum ada. Buka halaman ini di HP lalu tekan tombol di bawah.</li>
             @endforelse
         </ul>
+        @include('filament.komponen.halaman', ['daftar' => $push])
         <div x-data="{ status: '', pesan: '' }" x-init="$nextTick(async () => { status = window.hilwaPush ? await window.hilwaPush.status() : 'tidak-didukung' })" class="mt-3">
             <button type="button" x-show="status === 'belum'" x-cloak
                     x-on:click="window.hilwaPush.aktifkan().then(() => { pesan = 'Notifikasi aktif di perangkat ini.'; $wire.$refresh() }).catch(e => pesan = e.message)"

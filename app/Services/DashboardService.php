@@ -66,19 +66,23 @@ final class DashboardService
     }
 
     /** Tagihan yang jatuh tempo dalam N hari ke depan (O05 dan O01). */
-    public function akanJatuhTempo(int $hari = 35, ?int $batas = null): Collection
+    public function kueriAkanJatuhTempo(int $hari = 35): Builder
     {
         $h = $this->hariIni();
 
         return $this->tagihanQuery()
             ->whereBetween('jatuh_tempo', [$h->toDateString(), $h->addDays($hari)->toDateString()])
-            ->orderBy('jatuh_tempo')->orderBy('id')
-            ->when($batas, fn ($q, $b) => $q->limit($b))->get();
+            ->orderBy('jatuh_tempo')->orderBy('id');
+    }
+
+    public function kueriTerlambat(): Builder
+    {
+        return $this->tagihanQuery()->whereDate('jatuh_tempo', '<', $this->hariIni()->toDateString())->orderBy('jatuh_tempo')->orderBy('id');
     }
 
     public function terlambat(): Collection
     {
-        return $this->tagihanQuery()->whereDate('jatuh_tempo', '<', $this->hariIni()->toDateString())->orderBy('jatuh_tempo')->orderBy('id')->get();
+        return $this->kueriTerlambat()->get();
     }
 
     /** @return list<array{judul: string, jumlah: int, url: string, warna: string}> */

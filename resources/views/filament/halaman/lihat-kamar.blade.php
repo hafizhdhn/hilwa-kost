@@ -30,7 +30,7 @@
 
         <section class="hk-kartu">
             <h2 class="hk-judul">Riwayat penghuni kamar ini</h2>
-            <p class="mt-1 text-sm text-gray-500">{{ $riwayat->count() }} penghuni{{ $u->activeOccupancies->isNotEmpty() ? ', termasuk yang sekarang' : '' }}</p>
+            <p class="mt-1 text-sm text-gray-500">{{ $riwayat->total() }} penghuni{{ $u->activeOccupancies->isNotEmpty() ? ', termasuk yang sekarang' : '' }}</p>
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full min-w-[34rem] text-left text-sm">
                     <thead class="bg-gray-100 text-gray-600"><tr><th class="rounded-l-lg px-4 py-3 font-medium">Nama</th><th class="px-4 py-3 font-medium">Masuk</th><th class="px-4 py-3 font-medium">Keluar/pindah</th><th class="rounded-r-lg px-4 py-3 font-medium">Alasan</th></tr></thead>
@@ -48,6 +48,7 @@
                     </tbody>
                 </table>
             </div>
+            @include('filament.komponen.halaman', ['daftar' => $riwayat])
         </section>
     </div>
 

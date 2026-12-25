@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Services\ParameterService;
 use App\Services\RetentionService;
 use App\Support\Format;
+use App\Support\Halaman;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -15,14 +16,16 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
+use Livewire\WithPagination;
 
 /** P29 Privasi dan masa simpan (FR-16, FR-36, FR-56). */
 class Privasi extends Page
 {
     use HalamanPengaturan;
+    use WithPagination;
 
     protected string $view = 'filament.pengaturan.privasi';
 
@@ -50,21 +53,21 @@ class Privasi extends Page
             ->where(fn ($w) => $w->whereNotNull('nik_hash')->orWhereHas('documents', fn ($d) => $d->where('status', '!=', 'dihapus')));
     }
 
-    /** @return Collection<int, Tenant> */
-    public function diperpanjang(): Collection
+    /** @return LengthAwarePaginator<int, Tenant> */
+    public function diperpanjang(): LengthAwarePaginator
     {
-        return self::masihAdaData(Tenant::query())->whereNotNull('alasan_perpanjang')->orderBy('simpan_sampai')->get();
+        return Halaman::bagi(self::masihAdaData(Tenant::query())->whereNotNull('alasan_perpanjang')->orderBy('simpan_sampai')->orderBy('id'), 'diperpanjang');
     }
 
-    /** @return Collection<int, Tenant> */
-    public function akanDihapus(): Collection
+    /** @return LengthAwarePaginator<int, Tenant> */
+    public function akanDihapus(): LengthAwarePaginator
     {
         $hari = CarbonImmutable::today('Asia/Jakarta');
 
-        return self::masihAdaData(Tenant::query())
+        return Halaman::bagi(self::masihAdaData(Tenant::query())
             ->whereDate('simpan_sampai', '<=', $hari->addDays(ParameterService::ambil(ParameterService::PERINGATAN_HAPUS))->toDateString())
             ->withCount(['documents' => fn ($d) => $d->where('status', '!=', 'dihapus')])
-            ->orderBy('simpan_sampai')->get();
+            ->orderBy('simpan_sampai')->orderBy('id'), 'dihapus');
     }
 
     /** @return array<int, string> */

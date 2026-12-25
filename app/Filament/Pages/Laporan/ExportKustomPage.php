@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Laporan;
 use App\Exports\ExportKustom;
 use App\Http\Controllers\LaporanController;
 use App\Models\ExportTemplate;
+use App\Support\Halaman;
 use App\Support\Periode;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -14,11 +15,13 @@ use Filament\Schemas\Components\Html;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
+use Livewire\WithPagination;
 
 /** P20 Export Kustom (FR-44 kolom dan urutan, FR-45 template, FR-46 ZIP bukti). */
 class ExportKustomPage extends Page
 {
     use FilterLaporan;
+    use WithPagination;
 
     protected string $view = 'filament.laporan.kustom';
 
@@ -255,7 +258,7 @@ class ExportKustomPage extends Page
             'o' => $this->opsiFilter(),
             'a' => $a,
             'pratinjau' => app(ExportKustom::class)->pratinjau($this->periode(), $a),
-            'template' => ExportTemplate::query()->where('user_id', auth()->id())->latest('updated_at')->get(),
+            'template' => Halaman::bagi(ExportTemplate::query()->where('user_id', auth()->id())->latest('updated_at')->orderByDesc('id'), 'template'),
         ];
     }
 }
