@@ -7,6 +7,7 @@ use App\Filament\Resources\Penghuni\Schemas\DataDiri;
 use App\Filament\Support\Unggah;
 use App\Models\Tenant;
 use App\Services\FileVault;
+use App\Support\Format;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -27,7 +28,7 @@ class UbahPenghuni extends EditRecord
     {
         $data['nik'] = $this->record->nik;
         $data['no_kk'] = $this->record->no_kk;
-        $data['no_hp'] = $this->record->no_hp ? \App\Support\Format::hpLokal($this->record->no_hp) : null;
+        $data['no_hp'] = $this->record->no_hp ? Format::hpLokal($this->record->no_hp) : null;
         $data['alamat_asal'] = $this->record->alamat_asal;
         $data['kontak_darurat'] = $this->record->kontak_darurat ?? [];
 

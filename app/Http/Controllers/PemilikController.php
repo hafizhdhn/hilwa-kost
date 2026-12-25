@@ -12,13 +12,11 @@ use App\Models\User;
 use App\Services\Audit;
 use App\Services\DashboardService;
 use App\Services\ReportService;
-use App\Support\Periode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -29,7 +27,7 @@ class PemilikController extends Controller
 
     private function tampil(string $view, array $data = []): View
     {
-        $telat = Bill::query()->terlambat()->count();
+        $telat = Bill::query()->tanpaDemo()->terlambat()->count();
 
         return view($view, $data + ['jumlahTelat' => $telat]);
     }

@@ -33,6 +33,7 @@ final class ReminderService
         $dilewati = 0;
         Bill::query()
             ->with('lease.unit.property', 'lease.penanggungJawab')
+            ->tanpaDemo()
             ->where('status', '!=', 'dibatalkan')
             ->whereDate('jatuh_tempo', '<=', $hariIni->addMonths(2)->toDateString())
             ->where(fn ($q) => $q->whereIn('status', Bill::BELUM_LUNAS)->orWhereDate('jatuh_tempo', '>=', $hariIni->subDays(40)->toDateString()))

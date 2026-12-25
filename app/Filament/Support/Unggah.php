@@ -7,6 +7,7 @@ use App\Services\FileVault;
 use App\Services\UploadProcessor;
 use Filament\Forms\Components\FileUpload;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
@@ -38,7 +39,7 @@ final class Unggah
     {
         $proc = app(UploadProcessor::class);
         $hasil = [];
-        foreach (array_filter(\Illuminate\Support\Arr::wrap($state)) as $f) {
+        foreach (array_filter(Arr::wrap($state)) as $f) {
             if ($f instanceof TemporaryUploadedFile) {
                 $hasil[] = $proc->proses($f, $kolom, $f->getClientOriginalName());
             }

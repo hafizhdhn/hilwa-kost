@@ -2,16 +2,16 @@
 @section('judul', 'Masuk')
 @section('isi')
 <h1 class="font-serif text-4xl font-semibold">Masuk</h1>
-<p class="mt-3 text-redup">Selamat datang kembali. Masuk untuk mengelola Hilwa Kost.</p>
+<p class="mt-3 text-redup">Selamat datang kembali di Hilwa Kost.</p>
 
 <div class="mt-8">@include('auth._pesan')</div>
 
 <form method="POST" action="{{ route('login') }}" class="space-y-6" novalidate>
     @csrf
     <div>
-        <label for="email" class="label">Email</label>
-        <input id="email" name="email" type="email" inputmode="email" autocomplete="username" required autofocus
-               value="{{ old('email') }}" placeholder="contoh: nama@email.com" class="isian" @error('email') aria-invalid="true" @enderror>
+        <label for="email" class="label">Email atau nomor HP</label>
+        <input id="email" name="email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required autofocus
+               value="{{ old('email') }}" placeholder="contoh: 0812 3456 7890" class="isian" @error('email') aria-invalid="true" @enderror>
     </div>
     <div>
         <label for="password" class="label">Kata sandi</label>

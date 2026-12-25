@@ -1,6 +1,9 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\Filament\PengurusPanelProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\Filament\PengurusPanelProvider::class,
+    AppServiceProvider::class,
+    PengurusPanelProvider::class,
 ];

@@ -52,6 +52,7 @@ final class ReportService
     {
         return Bill::query()
             ->with('lease.unit.property', 'lease.penanggungJawab')
+            ->tanpaDemo()
             ->whereIn('status', Bill::BELUM_LUNAS)
             ->whereDate('jatuh_tempo', '<=', min($p->sampai, CarbonImmutable::today('Asia/Jakarta'))->toDateString())
             ->when($filter['property_id'] ?? null, fn ($q, $v) => $q->whereHas('lease.unit', fn ($w) => $w->where('property_id', $v)))

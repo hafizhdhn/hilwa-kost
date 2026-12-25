@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Property;
+use App\Services\AkunDemo;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -19,7 +21,7 @@ class SiapkanDatabase extends Command
 
     private const KUNCI = 482_617_903;
 
-    public function handle(): int
+    public function handle(AkunDemo $demo): int
     {
         if (blank(config('database.connections.pgsql.url')) && blank(env('DB_HOST'))) {
             $this->warn('Database belum diatur (DB_URL kosong), migrasi dilewati.');
@@ -40,6 +42,7 @@ class SiapkanDatabase extends Command
                 } else {
                     $this->warn('SEED_PENGURUS_* atau SEED_PEMILIK_* belum lengkap, data awal belum diisi.');
                 }
+                $this->demo($demo);
             } finally {
                 DB::select('select pg_advisory_unlock(?)', [self::KUNCI]);
             }
@@ -50,5 +53,32 @@ class SiapkanDatabase extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** Akun demo dibuat hanya bila DEMO_SANDI diisi, dan dihapus bila DEMO_HAPUS=true. Kegagalannya tidak mengganggu situs. */
+    private function demo(AkunDemo $demo): void
+    {
+        try {
+            if (filter_var(env('DEMO_HAPUS'), FILTER_VALIDATE_BOOL)) {
+                $this->info('Akun demo dibersihkan: '.$demo->hapus());
+
+                return;
+            }
+            $sandi = trim((string) env('DEMO_SANDI'));
+            if ($sandi === '' || Property::query()->doesntExist()) {
+                return;
+            }
+            if (! AkunDemo::sandiSah($sandi)) {
+                $this->warn('DEMO_SANDI belum memenuhi syarat (minimal 10 karakter, huruf dan angka), akun demo tidak dibuat.');
+
+                return;
+            }
+            $this->info('Akun demo baru: '.$demo->siapkan($sandi, [
+                'pengurus' => env('DEMO_PENGURUS_EMAIL'), 'pemilik' => env('DEMO_PEMILIK_EMAIL'), 'hp' => [env('DEMO_PENGHUNI_1_HP'), env('DEMO_PENGHUNI_2_HP')],
+            ]));
+        } catch (Throwable $e) {
+            report($e);
+            $this->error('Akun demo gagal disiapkan: '.$e->getMessage());
+        }
     }
 }

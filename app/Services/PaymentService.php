@@ -11,6 +11,7 @@ use App\Models\Income;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\User;
+use App\Support\Format;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -64,7 +65,7 @@ final class PaymentService
 
             $totalSisa = (int) $target->sum(fn (Bill $b) => $b->sisa());
             if ($jumlah > $totalSisa) {
-                throw ValidationException::withMessages(['jumlah' => 'Jumlah melebihi total sisa tagihan ('.\App\Support\Format::rupiah($totalSisa).').']);
+                throw ValidationException::withMessages(['jumlah' => 'Jumlah melebihi total sisa tagihan ('.Format::rupiah($totalSisa).').']);
             }
 
             $paths = array_map(fn ($b) => ['path' => $this->vault->simpan($b['isi'], 'bukti'), 'b' => $b], $bukti);

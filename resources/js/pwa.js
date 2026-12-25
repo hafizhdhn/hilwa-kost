@@ -18,7 +18,15 @@ async function status() {
     if (Notification.permission === 'denied') return 'ditolak';
     const reg = await navigator.serviceWorker.getRegistration('/');
     const sub = reg ? await reg.pushManager.getSubscription() : null;
-    return sub ? 'aktif' : 'belum';
+    if (!sub) return 'belum';
+    // Langganan di browser bisa milik akun lain yang pernah masuk di perangkat ini, jadi dicocokkan bila halaman menyebut miliknya.
+    const milik = document.querySelector('meta[name="hilwa-langganan"]');
+    if (milik && window.crypto?.subtle) {
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
+        const hex = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (!milik.content.split(',').includes(hex)) return 'belum';
+    }
+    return 'aktif';
 }
 
 async function aktifkan() {

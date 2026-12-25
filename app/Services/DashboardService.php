@@ -42,13 +42,13 @@ final class DashboardService
             'saldo' => $r['saldo'],
             'kost' => $kamar[Property::KOST] ?? ['terisi' => 0, 'total' => 0],
             'kontrakan' => $kamar[Property::KONTRAKAN] ?? ['terisi' => 0, 'total' => 0],
-            'penghuni_aktif' => Tenant::query()->aktif()->count(),
+            'penghuni_aktif' => Tenant::query()->aktif()->whereDoesntHave('activeOccupancy.unit', fn ($u) => $u->where('nomor', 'like', AkunDemo::AWALAN_KAMAR.'%')->where('aktif', false))->count(),
         ];
     }
 
     private function tagihanQuery(): Builder
     {
-        return Bill::query()->with('lease.unit.property', 'lease.penanggungJawab')->whereIn('status', Bill::BELUM_LUNAS);
+        return Bill::query()->with('lease.unit.property', 'lease.penanggungJawab')->tanpaDemo()->whereIn('status', Bill::BELUM_LUNAS);
     }
 
     /** P01: kost 7 hari, kontrakan 35 hari ke depan (termasuk hari ini). */

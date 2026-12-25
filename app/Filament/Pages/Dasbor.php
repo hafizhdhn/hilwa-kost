@@ -31,8 +31,8 @@ class Dasbor extends Dashboard
 
     public function getSubheading(): ?string
     {
-        $telat = Bill::query()->terlambat()->count();
-        $segera = Bill::query()->belumLunas()->whereBetween('jatuh_tempo', [now('Asia/Jakarta')->toDateString(), now('Asia/Jakarta')->addDays(7)->toDateString()])->count();
+        $telat = Bill::query()->tanpaDemo()->terlambat()->count();
+        $segera = Bill::query()->tanpaDemo()->belumLunas()->whereBetween('jatuh_tempo', [now('Asia/Jakarta')->toDateString(), now('Asia/Jakarta')->addDays(7)->toDateString()])->count();
         $kalimat = match (true) {
             $telat > 0 && $segera > 0 => "Ada {$telat} tagihan terlambat dan {$segera} jatuh tempo minggu ini.",
             $telat > 0 => "Ada {$telat} tagihan terlambat.",

@@ -48,6 +48,13 @@ class HeaderKeamanan
         $h->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         $h->set('X-Permitted-Cross-Domain-Policies', 'none');
+        // SEC-17 dan SEC-18: halaman Penghuni dan tautan undangan tidak boleh tersimpan di perangkat atau bocor lewat referrer.
+        if ($request->is('penghuni', 'penghuni/*', 'undangan/*')) {
+            $h->set('Cache-Control', 'no-store, private');
+        }
+        if ($request->is('undangan/*')) {
+            $h->set('Referrer-Policy', 'no-referrer');
+        }
         if ($request->isSecure()) {
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }

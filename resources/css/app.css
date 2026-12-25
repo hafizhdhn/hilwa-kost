@@ -84,6 +84,14 @@
     @apply lencana bg-garis text-redup;
 }
 
+/* Jendela (dialog) Mode Penghuni: di tengah, atau lembar dari bawah di HP. */
+@utility jendela {
+    @apply m-auto w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-white p-0 text-teks shadow-2xl backdrop:bg-teal-950/55; max-height: calc(100dvh - 2rem);
+}
+@utility jendela-lembar {
+    @media (max-width: 639px) { width: 100%; max-width: 100%; margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+}
+
 /* U00 Onboarding (pembuka): hanya tampil saat <html class="onb">. Gerak diatur resources/js/pembuka.js. */
 .pembuka { display: none; }
 html.onb .pembuka { display: block; position: fixed; inset: 0; z-index: 60; overflow: hidden; color: #fff; }

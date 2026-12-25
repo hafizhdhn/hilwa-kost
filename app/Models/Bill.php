@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AkunDemo;
 use App\Support\Format;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -89,6 +90,12 @@ class Bill extends Model
         return $q->whereIn('status', self::BELUM_LUNAS)->whereDate('jatuh_tempo', '<', $hariIni->toDateString());
     }
 
+    /** Tagihan penghuni demo tidak ikut pengingat, ringkasan, dan tunggakan. */
+    public function scopeTanpaDemo(Builder $q): Builder
+    {
+        return $q->whereDoesntHave('lease.unit', fn ($u) => $u->where('nomor', 'like', AkunDemo::AWALAN_KAMAR.'%')->where('aktif', false));
+    }
+
     public function sisa(): int
     {
         return max(0, $this->jumlah - $this->terbayar);
@@ -122,7 +129,7 @@ class Bill extends Model
         return $this->isTerlambat($hariIni) ? 'terlambat' : $this->status;
     }
 
-    public function labelPeriode(): string
+    public function labelPeriode(bool $panjang = false): string
     {
         $lease = $this->lease;
         if ($lease && $lease->siklus === 'tahunan') {
@@ -131,6 +138,6 @@ class Bill extends Model
             return $this->cicilan_ke ? $label.', cicilan '.$this->cicilan_ke.'/'.$lease->cicilan_jumlah : $label;
         }
 
-        return Format::BULAN_PENDEK[$this->periode_mulai->month].' '.$this->periode_mulai->year;
+        return ($panjang ? Format::BULAN_PANJANG : Format::BULAN_PENDEK)[$this->periode_mulai->month].' '.$this->periode_mulai->year;
     }
 }

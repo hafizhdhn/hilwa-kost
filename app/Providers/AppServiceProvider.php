@@ -2,46 +2,67 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\KeluarResponse;
 use App\Models\Bill;
 use App\Models\Category;
+use App\Models\Deposit;
 use App\Models\DocumentType;
 use App\Models\Expense;
+use App\Models\ExportLog;
+use App\Models\ExportTemplate;
+use App\Models\Facility;
 use App\Models\Income;
 use App\Models\Lease;
+use App\Models\LeaseService;
+use App\Models\Occupancy;
 use App\Models\Payment;
 use App\Models\Property;
+use App\Models\Reason;
+use App\Models\ReminderLog;
+use App\Models\Service;
 use App\Models\Tenant;
+use App\Models\TenantDocument;
 use App\Models\Unit;
+use App\Models\UnitType;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Policies\BasisPolicy;
 use App\Policies\BillPolicy;
 use App\Policies\TanpaHapusPolicy;
 use App\Policies\TenantPolicy;
 use App\Services\Audit;
+use App\Support\ParserHtmlLama;
+use Dom\HTMLDocument;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Spatie\Activitylog\Actions\LogActivityAction;
+use Spatie\Activitylog\Models\Activity;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(\Filament\Auth\Http\Responses\Contracts\LogoutResponse::class, \App\Http\Responses\KeluarResponse::class);
+        $this->app->bind(LogoutResponse::class, KeluarResponse::class);
 
         // PHP di bawah 8.4 belum punya Dom\HTMLDocument; pakai parser DOMDocument agar sanitasi HTML tetap jalan.
-        if (! class_exists(\Dom\HTMLDocument::class)) {
+        if (! class_exists(HTMLDocument::class)) {
             $this->app->booted(fn () => $this->app->scoped(
-                \Symfony\Component\HtmlSanitizer\HtmlSanitizerInterface::class,
-                fn () => new \Symfony\Component\HtmlSanitizer\HtmlSanitizer(
-                    $this->app->make(\Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig::class),
-                    new \App\Support\ParserHtmlLama,
+                HtmlSanitizerInterface::class,
+                fn () => new HtmlSanitizer(
+                    $this->app->make(HtmlSanitizerConfig::class),
+                    new ParserHtmlLama,
                 ),
             ));
         }
@@ -54,9 +75,9 @@ class AppServiceProvider extends ServiceProvider
 
         Relation::enforceMorphMap([
             'user' => User::class,
-            'occupancy' => \App\Models\Occupancy::class,
-            'tenant_document' => \App\Models\TenantDocument::class,
-            'reminder_log' => \App\Models\ReminderLog::class,
+            'occupancy' => Occupancy::class,
+            'tenant_document' => TenantDocument::class,
+            'reminder_log' => ReminderLog::class,
             'property' => Property::class,
             'unit' => Unit::class,
             'tenant' => Tenant::class,
@@ -67,13 +88,13 @@ class AppServiceProvider extends ServiceProvider
             'expense' => Expense::class,
             'category' => Category::class,
             'document_type' => DocumentType::class,
-            'unit_type' => \App\Models\UnitType::class,
-            'service' => \App\Models\Service::class,
-            'facility' => \App\Models\Facility::class,
-            'reason' => \App\Models\Reason::class,
-            'lease_service' => \App\Models\LeaseService::class,
-            'deposit' => \App\Models\Deposit::class,
-            'vehicle' => \App\Models\Vehicle::class,
+            'unit_type' => UnitType::class,
+            'service' => Service::class,
+            'facility' => Facility::class,
+            'reason' => Reason::class,
+            'lease_service' => LeaseService::class,
+            'deposit' => Deposit::class,
+            'vehicle' => Vehicle::class,
         ]);
 
         if ($this->app->isProduction()) {
@@ -104,10 +125,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Policy per model. Data yang tidak boleh dihapus memakai TanpaHapusPolicy.
-        foreach ([Property::class, Unit::class, Income::class, Expense::class, Category::class, DocumentType::class, \App\Models\ExportTemplate::class, \App\Models\UnitType::class, \App\Models\Service::class, \App\Models\Facility::class, \App\Models\Reason::class, \App\Models\Vehicle::class] as $model) {
+        foreach ([Property::class, Unit::class, Income::class, Expense::class, Category::class, DocumentType::class, ExportTemplate::class, UnitType::class, Service::class, Facility::class, Reason::class, Vehicle::class] as $model) {
             Gate::policy($model, BasisPolicy::class);
         }
-        foreach ([User::class, Payment::class, Lease::class, \App\Models\Occupancy::class, \App\Models\ReminderLog::class, \App\Models\ExportLog::class, \App\Models\TenantDocument::class, \App\Models\Deposit::class, \App\Models\LeaseService::class, \Spatie\Activitylog\Models\Activity::class] as $model) {
+        foreach ([User::class, Payment::class, Lease::class, Occupancy::class, ReminderLog::class, ExportLog::class, TenantDocument::class, Deposit::class, LeaseService::class, Activity::class] as $model) {
             Gate::policy($model, TanpaHapusPolicy::class);
         }
         Gate::policy(Tenant::class, TenantPolicy::class);
@@ -126,7 +147,7 @@ class AppServiceProvider extends ServiceProvider
         LogActivityAction::beforeLogging(function ($activity) {
             foreach (['attribute_changes', 'properties'] as $kolom) {
                 $nilai = $activity->{$kolom};
-                if ($nilai instanceof \Illuminate\Support\Collection) {
+                if ($nilai instanceof Collection) {
                     $nilai = $nilai->toArray();
                 }
                 if (is_array($nilai)) {
@@ -135,7 +156,7 @@ class AppServiceProvider extends ServiceProvider
             }
             if (! $this->app->runningInConsole() || $this->app->runningUnitTests()) {
                 $req = request();
-                $props = $activity->properties instanceof \Illuminate\Support\Collection ? $activity->properties : collect($activity->properties ?? []);
+                $props = $activity->properties instanceof Collection ? $activity->properties : collect($activity->properties ?? []);
                 $activity->properties = $props->merge(['ip' => $req->ip(), 'perangkat' => mb_substr((string) $req->userAgent(), 0, 255)]);
             }
         });

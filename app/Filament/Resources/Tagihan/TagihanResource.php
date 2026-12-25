@@ -62,7 +62,7 @@ class TagihanResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $n = Bill::query()->terlambat()->count();
+        $n = Bill::query()->tanpaDemo()->terlambat()->count();
 
         return $n ? (string) $n : null;
     }

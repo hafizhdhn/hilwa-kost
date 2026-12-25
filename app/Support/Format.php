@@ -48,6 +48,20 @@ final class Format
         return self::HARI[$t->dayOfWeek].' '.self::tanggal($t);
     }
 
+    /** Sabtu, 5 Des 2026 */
+    public static function hariTanggal(CarbonInterface|string $tanggal): string
+    {
+        $t = $tanggal instanceof CarbonInterface ? $tanggal : Carbon::parse($tanggal);
+
+        return self::HARI[$t->dayOfWeek].', '.self::tanggal($t);
+    }
+
+    /** 5 Desember 2026 */
+    public static function tanggalBulan(CarbonInterface|string $tanggal): string
+    {
+        return explode(', ', self::tanggalPanjang($tanggal), 2)[1];
+    }
+
     /** Waktu singkat untuk daftar: "08.04" hari ini, "Kemarin 08.02", lalu "2 Des 10.12". */
     public static function waktuRelatif(CarbonInterface|string|null $waktu): string
     {

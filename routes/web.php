@@ -7,7 +7,9 @@ use App\Http\Controllers\BerkasController;
 use App\Http\Controllers\CronController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\PemilikController;
+use App\Http\Controllers\PenghuniController;
 use App\Http\Controllers\PushController;
+use App\Http\Controllers\UndanganController;
 use App\Http\Controllers\WaController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +31,18 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/keluar', [MasukController::class, 'destroy'])->middleware('auth')->name('logout');
 
+// U05: undangan dan atur ulang kata sandi Penghuni (FR-58, SEC-17).
+Route::middleware('throttle:undangan')->group(function () {
+    Route::get('/undangan/{token}', [UndanganController::class, 'tampil'])->where('token', '[A-Za-z0-9]+')->name('undangan');
+    Route::post('/undangan/{token}', [UndanganController::class, 'simpan'])->where('token', '[A-Za-z0-9]+')->name('undangan.simpan');
+});
+
+// FR-26, FR-53, FR-63: langganan push per perangkat untuk semua peran.
+Route::middleware(['auth', 'peran:pengurus,pemilik,penghuni', 'throttle:10,1'])->group(function () {
+    Route::post('/push/langganan', [PushController::class, 'simpan'])->name('push.simpan');
+    Route::delete('/push/langganan', [PushController::class, 'hapus'])->name('push.hapus');
+});
+
 // Rute bersama Pengurus dan Pemilik (hak dicek di Policy/Gate).
 Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
     // FR-15, SEC-07: berkas lewat tautan bertanda tangan 5 menit, dicatat di log akses.
@@ -44,10 +58,6 @@ Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
 
     // FR-29: Ingatkan via WA (mencatat klik lalu membuka wa.me).
     Route::get('/tagihan/{bill:kode}/wa', [WaController::class, 'buka'])->middleware('throttle:30,1')->name('tagihan.wa');
-
-    // FR-26, FR-53: langganan push per perangkat.
-    Route::post('/push/langganan', [PushController::class, 'simpan'])->middleware('throttle:10,1')->name('push.simpan');
-    Route::delete('/push/langganan', [PushController::class, 'hapus'])->middleware('throttle:10,1')->name('push.hapus');
 
     // FR-43: Laporan Jadi untuk Pengurus dan Pemilik.
     Route::get('/laporan/jadi', [LaporanController::class, 'jadi'])->middleware('throttle:export')->name('laporan.jadi');
@@ -71,6 +81,18 @@ Route::prefix('pemilik')->name('pemilik.')->middleware(['auth', 'peran:pemilik']
     Route::get('/laporan', [PemilikController::class, 'laporan'])->name('laporan');
     Route::get('/akun', [PemilikController::class, 'akun'])->name('akun');
     Route::put('/akun/sandi', [PemilikController::class, 'gantiSandi'])->middleware('throttle:10,1')->name('akun.sandi');
+});
+
+// H01 sampai H04: Mode Penghuni, hanya data sendiri (FR-60 sampai FR-65, SEC-16).
+Route::prefix('penghuni')->name('penghuni.')->middleware(['auth', 'peran:penghuni', 'throttle:penghuni'])->group(function () {
+    Route::get('/', [PenghuniController::class, 'beranda'])->name('beranda');
+    Route::get('/tagihan', [PenghuniController::class, 'tagihan'])->name('tagihan');
+    Route::get('/tagihan/{kode}', [PenghuniController::class, 'detail'])->name('tagihan.detail');
+    Route::get('/akun', [PenghuniController::class, 'akun'])->name('akun');
+    Route::post('/popup/{kode}/tutup', [PenghuniController::class, 'tutupPopup'])->name('popup.tutup');
+    Route::put('/akun/sandi', [PenghuniController::class, 'gantiSandi'])->middleware('throttle:10,1')->name('akun.sandi');
+    // BR-37: aksi ubah lain ditolak.
+    Route::any('/{apa?}', [PenghuniController::class, 'tolak'])->where('apa', '.*')->name('tolak');
 });
 
 // FR-25: tugas terjadwal dipanggil Vercel Cron atau GitHub Actions dengan Bearer CRON_SECRET.

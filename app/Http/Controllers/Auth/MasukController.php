@@ -103,6 +103,11 @@ class MasukController extends Controller
         $user->forceFill(['login_terakhir_at' => now()])->saveQuietly();
         Audit::catat('keamanan', 'Masuk', $user, ['ingat' => $ingat], $user);
 
+        // Penghuni hanya boleh kembali ke halamannya sendiri, bukan ke alamat panel yang sempat dibuka sebelum masuk.
+        if ($user->isPenghuni() && ! str_starts_with((string) parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH), '/penghuni')) {
+            $request->session()->forget('url.intended');
+        }
+
         return redirect()->intended(self::beranda($user));
     }
 

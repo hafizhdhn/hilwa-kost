@@ -1,0 +1,1 @@
+<a href="{{ route('penghuni.tagihan') }}" class="mb-4 hidden min-h-11 items-center gap-2 text-sm font-semibold text-emas-700 hover:underline lg:inline-flex"><x-heroicon-o-chevron-left class="size-4" aria-hidden="true" />Tagihan Saya</a>

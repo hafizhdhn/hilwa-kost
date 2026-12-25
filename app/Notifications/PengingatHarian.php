@@ -56,7 +56,7 @@ class PengingatHarian extends Notification
             return $semua[0]['url'];
         }
 
-        return ($notifiable->isPemilik() ? '/pemilik/tagihan' : '/pengurus/tagihan');
+        return $notifiable->isPemilik() ? '/pemilik/tagihan' : '/pengurus/tagihan';
     }
 
     public function toWebPush(object $notifiable, Notification $notification): WebPushMessage

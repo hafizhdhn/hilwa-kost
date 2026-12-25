@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\AturUlangSandi;
 use App\Support\NomorWa;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
@@ -174,7 +175,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
     {
-        $this->notify(new \App\Notifications\AturUlangSandi($token));
+        $this->notify(new AturUlangSandi($token));
     }
 
     public function exportTemplates()

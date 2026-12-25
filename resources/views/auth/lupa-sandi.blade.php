@@ -17,4 +17,6 @@
     </div>
     <button type="submit" class="tombol-utama w-full">Kirim tautan</button>
 </form>
+@php($kontakSandi = \App\Models\Setting::ambil('kontak_usaha'))
+<p class="mt-8 rounded-xl bg-white px-4 py-3 text-sm text-redup ring-1 ring-garis">Penghuni yang masuk dengan nomor HP: hubungi Pengurus{{ $kontakSandi ? ' di '.\App\Support\Format::hpLokal($kontakSandi) : '' }} untuk minta tautan baru.</p>
 @endsection

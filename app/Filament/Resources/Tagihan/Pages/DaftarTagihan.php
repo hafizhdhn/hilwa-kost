@@ -95,7 +95,7 @@ class DaftarTagihan extends ListRecords
     {
         $hari = CarbonImmutable::today('Asia/Jakarta');
         $akhirBulan = $hari->endOfMonth()->toDateString();
-        $belum = Bill::query()->whereIn('status', Bill::BELUM_LUNAS)->whereDate('jatuh_tempo', '<=', $akhirBulan)->get();
+        $belum = Bill::query()->tanpaDemo()->whereIn('status', Bill::BELUM_LUNAS)->whereDate('jatuh_tempo', '<=', $akhirBulan)->get();
         $telat = $belum->filter(fn (Bill $b) => $b->isTerlambat($hari));
         $belumBayar = $belum->filter(fn (Bill $b) => ! $b->isTerlambat($hari) && $b->status === 'belum_bayar');
         $sebagian = $belum->filter(fn (Bill $b) => ! $b->isTerlambat($hari) && $b->status === 'sebagian');

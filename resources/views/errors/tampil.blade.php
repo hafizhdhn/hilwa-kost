@@ -13,7 +13,16 @@
     $pesan = $kode < 500 && filled($exception->getMessage()) && preg_match('/[a-z]/', $exception->getMessage()) && ! preg_match('/^(Not Found|Forbidden|Unauthorized|Gone|Too Many|Page Expired|This action is unauthorized|Invalid signature)/i', $exception->getMessage())
         ? $exception->getMessage() : $bawaan;
     if ($kode === 403 && str_contains((string) $exception->getMessage(), 'signature')) { $pesan = $bawaan; }
+    $diPenghuni = request()->is('penghuni', 'penghuni/*');
+    if ($kode >= 500 && $kode !== 503 && $diPenghuni) {
+        $judul = 'Tagihan belum bisa dimuat';
+        $pesan = 'Periksa koneksi internet kamu, lalu coba lagi.';
+    }
 @endphp
+{{-- Penghuni yang membuka halaman peran lain mendapat halaman di Mode Penghuni, tanpa isi panel (UK-03). --}}
+@if ($kode === 403 && auth()->user()?->isPenghuni())
+@include('penghuni.tanpa-akses')
+@else
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -31,8 +40,11 @@
     <p class="mt-4 text-lg text-redup">{{ $pesan }}</p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
         <a href="{{ url('/') }}" class="tombol-utama min-h-[3.25rem] px-6">Ke halaman awal</a>
+        @if ($kode >= 500 && $diPenghuni)<a href="{{ request()->isMethodSafe() ? request()->fullUrl() : route('penghuni.beranda') }}" class="tombol-garis min-h-[3.25rem] px-6">Coba lagi</a>@else
         <button type="button" onclick="history.back()" class="tombol-garis min-h-[3.25rem] px-6">Kembali</button>
+        @endif
     </div>
 </main>
 </body>
 </html>
+@endif

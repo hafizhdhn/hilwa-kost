@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Kamar\Pages;
 
 use App\Filament\Resources\Kamar\KamarResource;
 use App\Models\Property;
+use App\Models\Unit;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -26,7 +27,7 @@ class DaftarKamar extends ListRecords
     {
         return collect(Property::JENIS)->mapWithKeys(fn ($label, $jenis) => [
             $jenis => Tab::make($label)
-                ->badge(fn () => \App\Models\Unit::query()->aktif()->whereHas('property', fn ($q) => $q->where('jenis', $jenis))->count())
+                ->badge(fn () => Unit::query()->aktif()->whereHas('property', fn ($q) => $q->where('jenis', $jenis))->count())
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereHas('property', fn ($p) => $p->where('jenis', $jenis))),
         ])->all();
     }

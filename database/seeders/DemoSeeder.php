@@ -21,6 +21,7 @@ use App\Services\PaymentService;
 use App\Services\ReminderService;
 use App\Services\TenancyService;
 use App\Services\UploadProcessor;
+use App\Support\Format;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Auth;
@@ -219,7 +220,7 @@ class DemoSeeder extends Seeder
                     'dibayar_ke' => $ke,
                     'metode' => $i % 2 ? 'tunai' : 'transfer',
                     'jumlah' => $jumlah,
-                    'keterangan' => $kategori.' '.\App\Support\Format::bulanTahun($tgl),
+                    'keterangan' => $kategori.' '.Format::bulanTahun($tgl),
                     'dicatat_oleh' => $oleh->id,
                 ]);
                 // Tiga transaksi bulan ini sengaja tanpa bukti (contoh label Bukti belum ada).
