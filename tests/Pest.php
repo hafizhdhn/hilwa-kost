@@ -2,6 +2,8 @@
 
 use App\Models\DocumentType;
 use App\Models\Lease;
+use App\Models\Reason;
+use App\Models\Setting;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
@@ -22,12 +24,13 @@ const SANDI_TES = 'SandiTes12345';
 function dataAwal(): void
 {
     (new DataAwalSeeder)->run();
+    Setting::lupakan();
     User::query()->update(['password' => bcrypt(SANDI_TES)]);
 }
 
 function pengurus(): User
 {
-    return User::query()->where('peran', User::PENGURUS)->firstOrFail();
+    return User::query()->where('peran', User::PENGURUS)->orderBy('id')->firstOrFail();
 }
 
 function pemilik(): User
@@ -64,6 +67,16 @@ function penghuniMasuk(string $nomorKamar = 'A3', string $nik = '317100000000000
         'tanggal_masuk' => $tanggal,
         'persetujuan_at' => $tanggal,
     ], [['document_type_id' => $ktp->id, 'berkas' => berkasPng()]], pengurus());
+}
+
+function alasan(string $nama, string $jenis = 'keluar'): int
+{
+    return (int) Reason::query()->where('jenis', $jenis)->where('nama', $nama)->valueOrFail('id');
+}
+
+function kamar(string $nomor): Unit
+{
+    return Unit::query()->where('nomor', $nomor)->firstOrFail();
 }
 
 function hari(string $tanggal): CarbonImmutable

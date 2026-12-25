@@ -17,7 +17,7 @@ it('membuat tagihan awal saat penghuni masuk', function () {
     ['bills' => $bills, 'lease' => $lease] = penghuniMasuk('A3');
 
     expect($bills)->toHaveCount(1)
-        ->and($bills[0]->jumlah)->toBe(1_100_000)
+        ->and($bills[0]->jumlah)->toBe(1_300_000)
         ->and($bills[0]->status)->toBe('belum_bayar')
         ->and($lease->penanggung_jawab_id)->not->toBeNull();
 });
@@ -55,9 +55,9 @@ it('mengubah status tagihan saat dibayar sebagian lalu lunas', function () {
     $bayar->catat($bill, 400_000, hari('2026-12-02'), 'tunai', null, [], pengurus());
     expect($bill->fresh()->status)->toBe('sebagian')->and($bill->fresh()->terbayar)->toBe(400_000);
 
-    $bayar->catat($bill, 700_000, hari('2026-12-03'), 'transfer', null, [berkasPng()], pengurus());
+    $bayar->catat($bill, 900_000, hari('2026-12-03'), 'transfer', null, [berkasPng()], pengurus());
     expect($bill->fresh()->status)->toBe('lunas')
-        ->and((int) Income::query()->where('sumber', 'pembayaran')->sum('jumlah'))->toBe(1_100_000);
+        ->and((int) Income::query()->where('sumber', 'pembayaran')->sum('jumlah'))->toBe(1_300_000);
 });
 
 it('menolak bayar melebihi sisa, bayar tagihan lunas, dan metode tidak dikenal', function () {
@@ -67,13 +67,13 @@ it('menolak bayar melebihi sisa, bayar tagihan lunas, dan metode tidak dikenal',
     expect(fn () => $bayar->catat($bill, 5_000_000, hari('2026-12-02'), 'tunai', null, [], pengurus()))->toThrow(ValidationException::class)
         ->and(fn () => $bayar->catat($bill, 1000, hari('2026-12-02'), 'kripto', null, [], pengurus()))->toThrow(ValidationException::class);
 
-    $bayar->catat($bill, 1_100_000, hari('2026-12-02'), 'tunai', null, [], pengurus());
+    $bayar->catat($bill, 1_300_000, hari('2026-12-02'), 'tunai', null, [], pengurus());
     expect(fn () => $bayar->catat($bill, 1000, hari('2026-12-02'), 'tunai', null, [], pengurus()))->toThrow(KonflikException::class);
 });
 
 it('membatalkan pembayaran dan mengembalikan status tagihan', function () {
     ['bills' => [$bill]] = penghuniMasuk('A3');
-    [$p] = app(PaymentService::class)->catat($bill, 1_100_000, hari('2026-12-02'), 'tunai', null, [], pengurus());
+    [$p] = app(PaymentService::class)->catat($bill, 1_300_000, hari('2026-12-02'), 'tunai', null, [], pengurus());
     app(PaymentService::class)->batalkan($p, 'Salah catat', pengurus());
 
     expect($bill->fresh()->status)->toBe('belum_bayar')->and($bill->fresh()->terbayar)->toBe(0);

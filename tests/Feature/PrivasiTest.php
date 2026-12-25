@@ -10,7 +10,7 @@ beforeEach(fn () => dataAwal());
 
 function keluarkan(Tenant $t, string $tanggal): void
 {
-    app(TenancyService::class)->keluar($t, ['tanggal' => $tanggal, 'alasan' => 'Pindah kerja'], [], pengurus());
+    app(TenancyService::class)->keluar($t, ['tanggal' => $tanggal, 'reason_id' => alasan('Pindah kota/kerja')], [], pengurus());
 }
 
 it('mengatur masa simpan 2 tahun setelah keluar', function () {
