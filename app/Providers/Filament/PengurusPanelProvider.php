@@ -80,7 +80,7 @@ class PengurusPanelProvider extends PanelProvider
             ->unsavedChangesAlerts()
             ->spa()
             // Unduhan dan berkas harus dibuka sebagai permintaan biasa, bukan navigasi SPA.
-            ->spaUrlExceptions(fn (): array => [url('/laporan/*'), url('/bukti/*'), url('/berkas/*'), url('/tagihan/*'), url('/penghuni/*'), url('/formulir-persetujuan')])
+            ->spaUrlExceptions(fn (): array => [url('/laporan/*'), url('/bukti/*'), url('/berkas/*'), url('/tagihan/*'), url('/data-penghuni/*'), url('/formulir-persetujuan')])
             ->multiFactorAuthentication([
                 AppAuthentication::make()->recoverable()->regenerableRecoveryCodes()->brandName('Hilwa Kost'),
             ], isRequired: true)

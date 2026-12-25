@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Pemilik yang membuka /pengurus dialihkan ke Mode Pemilik sebelum pemeriksaan akses panel (yang akan 403).
         $middleware->prependToPriorityList(AuthenticatesRequests::class, AlihkanPemilik::class);
         $middleware->redirectGuestsTo('/login');
-        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->isPemilik() ? '/pemilik' : '/pengurus');
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->beranda() ?? '/login');
         $middleware->validateCsrfTokens(except: ['api/cron/*']);
         $middleware->encryptCookies(except: []);
     })

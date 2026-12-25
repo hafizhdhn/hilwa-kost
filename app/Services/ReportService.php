@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Models\Bill;
 use App\Models\Category;
+use App\Models\Deposit;
 use App\Models\Expense;
 use App\Models\Income;
-use App\Models\Lease;
 use App\Models\Property;
 use App\Models\Unit;
 use App\Support\Format;
@@ -130,10 +130,10 @@ final class ReportService
             ->when($filter['jenis'] ?? null, fn ($q, $v) => $q->whereHas('property', fn ($w) => $w->where('jenis', $v)));
         $units = $unitQ->get();
 
-        $depositDipegang = (int) Lease::query()->aktif()
-            ->when($filter['property_id'] ?? null, fn ($q, $v) => $q->whereHas('unit', fn ($w) => $w->where('property_id', $v)))
-            ->when($filter['jenis'] ?? null, fn ($q, $v) => $q->whereHas('unit.property', fn ($w) => $w->where('jenis', $v)))
-            ->sum('deposit_jumlah');
+        // BR-46: hanya deposit yang sudah diterima dan belum dikembalikan, termasuk milik penghuni yang sudah keluar.
+        $depositDipegang = Deposit::totalDipegang(Deposit::query()
+            ->when($filter['property_id'] ?? null, fn ($q, $v) => $q->whereHas('lease.unit', fn ($w) => $w->where('property_id', $v)))
+            ->when($filter['jenis'] ?? null, fn ($q, $v) => $q->whereHas('lease.unit.property', fn ($w) => $w->where('jenis', $v))));
 
         return [
             'periode' => $p,

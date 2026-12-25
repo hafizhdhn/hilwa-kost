@@ -23,11 +23,12 @@ final class ReminderService
     /**
      * Daftar tagihan yang mendapat pengingat pada tanggal tertentu.
      *
-     * @return array{item: list<array{bill: Bill, jenis: string, hari_telat: int}>, dilewati: int}
+     * @return array{item: list<array{bill: Bill, jenis: string, hari: int}>, dilewati: int}
      */
     public function jadwalHariIni(CarbonImmutable $hariIni): array
     {
-        $interval = (int) Setting::ambil('interval_telat_hari', 3);
+        $interval = ParameterService::ambil(ParameterService::INTERVAL_TELAT);
+        $pilihan = ['kost' => JadwalPengingat::pilihan('kost'), 'kontrakan' => JadwalPengingat::pilihan('kontrakan')];
         $item = [];
         $dilewati = 0;
         Bill::query()
@@ -36,8 +37,8 @@ final class ReminderService
             ->whereDate('jatuh_tempo', '<=', $hariIni->addMonths(2)->toDateString())
             ->where(fn ($q) => $q->whereIn('status', Bill::BELUM_LUNAS)->orWhereDate('jatuh_tempo', '>=', $hariIni->subDays(40)->toDateString()))
             ->orderBy('jatuh_tempo')
-            ->each(function (Bill $bill) use ($hariIni, $interval, &$item, &$dilewati) {
-                $jadwal = JadwalPengingat::untukTanggal($bill->lease->unit->property->jenis, $bill->jatuh_tempo, $hariIni, $interval);
+            ->each(function (Bill $bill) use ($hariIni, $interval, $pilihan, &$item, &$dilewati) {
+                $jadwal = JadwalPengingat::untukTanggal($pilihan[$bill->lease->unit->property->jenis], $bill->jatuh_tempo, $hariIni, $interval);
                 if (! $jadwal) {
                     return;
                 }
@@ -47,7 +48,7 @@ final class ReminderService
 
                     return;
                 }
-                $item[] = ['bill' => $bill, 'jenis' => $jadwal['jenis'], 'hari_telat' => $jadwal['hari_telat']];
+                $item[] = ['bill' => $bill, 'jenis' => $jadwal['jenis'], 'hari' => $jadwal['hari']];
             });
 
         return ['item' => $item, 'dilewati' => $dilewati];
@@ -67,7 +68,7 @@ final class ReminderService
             return $ringkasan;
         }
 
-        $penerima = User::query()->aktif()->when($hanyaUserId, fn ($q) => $q->whereKey($hanyaUserId))->get();
+        $penerima = User::query()->aktif()->staf()->when($hanyaUserId, fn ($q) => $q->whereKey($hanyaUserId))->get();
         $rincian = [];
         $gagalTotal = [];
 
@@ -79,7 +80,7 @@ final class ReminderService
                 $kirim = [];
                 foreach ($jadwal['item'] as $i) {
                     $log = ReminderLog::query()->firstOrCreate(
-                        ['bill_id' => $i['bill']->id, 'jenis' => $i['jenis'], 'hari_telat' => $i['hari_telat'], 'user_id' => $user->id, 'kanal' => $kanal],
+                        ['bill_id' => $i['bill']->id, 'jenis' => $i['jenis'], 'hari' => $i['hari'], 'user_id' => $user->id, 'kanal' => $kanal],
                         ['status' => 'terjadwal', 'percobaan' => 0, 'tanggal' => $hariIni->toDateString()]
                     );
                     if ($log->status === 'terkirim' || $log->status === 'dilewati' || ($log->status === 'gagal' && $log->percobaan >= self::MAKS_PERCOBAAN)) {
@@ -156,7 +157,7 @@ final class ReminderService
     }
 
     /**
-     * @param  list<array{log: ReminderLog, item: array{bill: Bill, jenis: string, hari_telat: int}}>  $kirim
+     * @param  list<array{log: ReminderLog, item: array{bill: Bill, jenis: string, hari: int}}>  $kirim
      * @return array{0: list<array<string, string>>, 1: list<array<string, string>>}
      */
     private function susunPesan(array $kirim, User $user, CarbonImmutable $hariIni): array
@@ -207,7 +208,7 @@ final class ReminderService
     {
         $log->loadMissing('bill.lease.unit.property', 'bill.lease.penanggungJawab', 'user');
         $hariIni = CarbonImmutable::today('Asia/Jakarta');
-        $kirim = [['log' => $log, 'item' => ['bill' => $log->bill, 'jenis' => $log->jenis, 'hari_telat' => $log->hari_telat]]];
+        $kirim = [['log' => $log, 'item' => ['bill' => $log->bill, 'jenis' => $log->jenis, 'hari' => $log->hari]]];
         [$akan, $belum] = $this->susunPesan($kirim, $log->user, $hariIni);
         try {
             if ($log->kanal === 'push' && ! config('webpush.vapid.public_key')) {
@@ -232,7 +233,7 @@ final class ReminderService
         }
         $contoh = TemplatePesan::contoh();
         Notification::sendNow($user, new PengingatHarian($kanal, [[
-            'kode' => 'TES', 'jenis' => 'h_5', 'url' => $user->isPemilik() ? '/pemilik' : '/pengurus',
+            'kode' => 'TES', 'jenis' => 'sebelum_hari', 'url' => $user->isPemilik() ? '/pemilik' : '/pengurus',
             'teks' => 'Tes: '.TemplatePesan::render((string) Setting::ambil('template_push'), $contoh),
         ]], [], CarbonImmutable::today('Asia/Jakarta')->toDateString()));
     }

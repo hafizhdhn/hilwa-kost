@@ -67,6 +67,13 @@ class AppServiceProvider extends ServiceProvider
             'expense' => Expense::class,
             'category' => Category::class,
             'document_type' => DocumentType::class,
+            'unit_type' => \App\Models\UnitType::class,
+            'service' => \App\Models\Service::class,
+            'facility' => \App\Models\Facility::class,
+            'reason' => \App\Models\Reason::class,
+            'lease_service' => \App\Models\LeaseService::class,
+            'deposit' => \App\Models\Deposit::class,
+            'vehicle' => \App\Models\Vehicle::class,
         ]);
 
         if ($this->app->isProduction()) {
@@ -85,6 +92,10 @@ class AppServiceProvider extends ServiceProvider
             if (! $user->aktif) {
                 return false;
             }
+            // BR-37: Penghuni tidak memakai Policy sama sekali; datanya hanya lewat PenghuniService.
+            if (! in_array($user->peran, User::STAF, true)) {
+                return false;
+            }
             if ($user->isPemilik() && ! in_array($ability, ['viewAny', 'view', 'viewDokumen', 'unduhLaporanJadi', 'ingatkanWa'], true)) {
                 return false;
             }
@@ -93,10 +104,10 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Policy per model. Data yang tidak boleh dihapus memakai TanpaHapusPolicy.
-        foreach ([Property::class, Unit::class, Income::class, Expense::class, Category::class, DocumentType::class, \App\Models\ExportTemplate::class] as $model) {
+        foreach ([Property::class, Unit::class, Income::class, Expense::class, Category::class, DocumentType::class, \App\Models\ExportTemplate::class, \App\Models\UnitType::class, \App\Models\Service::class, \App\Models\Facility::class, \App\Models\Reason::class, \App\Models\Vehicle::class] as $model) {
             Gate::policy($model, BasisPolicy::class);
         }
-        foreach ([User::class, Payment::class, Lease::class, \App\Models\Occupancy::class, \App\Models\ReminderLog::class, \App\Models\ExportLog::class, \App\Models\TenantDocument::class, \Spatie\Activitylog\Models\Activity::class] as $model) {
+        foreach ([User::class, Payment::class, Lease::class, \App\Models\Occupancy::class, \App\Models\ReminderLog::class, \App\Models\ExportLog::class, \App\Models\TenantDocument::class, \App\Models\Deposit::class, \App\Models\LeaseService::class, \Spatie\Activitylog\Models\Activity::class] as $model) {
             Gate::policy($model, TanpaHapusPolicy::class);
         }
         Gate::policy(Tenant::class, TenantPolicy::class);
@@ -106,6 +117,9 @@ class AppServiceProvider extends ServiceProvider
         // SEC-04: rate limit unggah dan export.
         RateLimiter::for('export', fn (Request $r) => Limit::perMinute(10)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('unggah', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
+        // SEC-04: Mode Penghuni 60 kali per menit per akun, tautan undangan 10 kali per menit per alamat.
+        RateLimiter::for('penghuni', fn (Request $r) => Limit::perMinute(60)->by('penghuni:'.($r->user()?->id ?: $r->ip())));
+        RateLimiter::for('undangan', fn (Request $r) => Limit::perMinute(10)->by('undangan:'.$r->ip()));
         RateLimiter::for('berkas', fn (Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
 
         // FR-52: data sensitif disamarkan dan IP serta perangkat dicatat di setiap jejak audit.

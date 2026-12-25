@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
-#[Fillable(['kode', 'bill_id', 'tanggal', 'jumlah', 'metode', 'status', 'alasan_batal', 'keterangan', 'income_id', 'dicatat_oleh'])]
+#[Fillable(['kode', 'bill_id', 'tanggal', 'jumlah', 'metode', 'status', 'alasan_batal', 'keterangan', 'dicatat_oleh'])]
 class Payment extends Model
 {
     use LogsActivity;
@@ -31,9 +32,10 @@ class Payment extends Model
         return $this->belongsTo(Bill::class);
     }
 
-    public function income(): BelongsTo
+    /** Satu pembayaran bisa terbagi ke pendapatan dan Deposit (titipan). */
+    public function incomes(): HasMany
     {
-        return $this->belongsTo(Income::class)->withTrashed();
+        return $this->hasMany(Income::class)->orderBy('id');
     }
 
     public function pencatat(): BelongsTo

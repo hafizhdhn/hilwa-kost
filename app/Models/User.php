@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use NotificationChannels\WebPush\HasPushSubscriptions;
@@ -19,8 +21,8 @@ use SensitiveParameter;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
-#[Fillable(['nama', 'email', 'password', 'peran', 'no_wa', 'kanal_notifikasi', 'aktif'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Fillable(['nama', 'email', 'password', 'peran', 'no_wa', 'kanal_notifikasi', 'aktif', 'tenant_id', 'no_hp_hash', 'alasan_nonaktif', 'dinonaktifkan_at'])]
+#[Hidden(['password', 'no_hp_hash', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasName
 {
     use HasFactory, HasPushSubscriptions, LogsActivity, Notifiable;
@@ -28,6 +30,13 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public const PENGURUS = 'pengurus';
 
     public const PEMILIK = 'pemilik';
+
+    public const PENGHUNI = 'penghuni';
+
+    /** Peran yang mengelola atau memantau kost; penerima pengingat semua kamar (BR-09). */
+    public const STAF = [self::PENGURUS, self::PEMILIK];
+
+    public const LABEL_PERAN = ['pengurus' => 'Pengurus', 'pemilik' => 'Pemilik', 'penghuni' => 'Penghuni'];
 
     protected function casts(): array
     {
@@ -38,6 +47,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'two_factor_recovery_codes' => 'encrypted:array',
             'aktif' => 'boolean',
             'login_terakhir_at' => 'datetime',
+            'dinonaktifkan_at' => 'datetime',
         ];
     }
 
@@ -45,7 +55,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     {
         return LogOptions::defaults()
             ->useLogName('akun')
-            ->logOnly(['nama', 'email', 'peran', 'no_wa', 'aktif', 'kanal_notifikasi'])
+            ->logOnly(['nama', 'email', 'peran', 'no_wa', 'aktif', 'kanal_notifikasi', 'alasan_nonaktif'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
     }
@@ -63,6 +73,55 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function isPemilik(): bool
     {
         return $this->peran === self::PEMILIK;
+    }
+
+    public function isPenghuni(): bool
+    {
+        return $this->peran === self::PENGHUNI;
+    }
+
+    /** Alamat awal menurut peran (FR-01). Null berarti peran tidak dikenal dan harus ditolak. */
+    public function beranda(): ?string
+    {
+        return match ($this->peran) {
+            self::PENGURUS => '/pengurus',
+            self::PEMILIK => '/pemilik',
+            self::PENGHUNI => '/penghuni',
+            default => null,
+        };
+    }
+
+    /** SEC-08: nomor HP untuk masuk dicari lewat hash HMAC, sama seperti NIK. */
+    public static function hashHp(?string $nomor): ?string
+    {
+        $n = NomorWa::normalisasi($nomor);
+
+        return $n === null ? null : hash_hmac('sha256', 'hp:'.$n, (string) config('hilwa.kunci_blind_index'));
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    public function accountLinks(): HasMany
+    {
+        return $this->hasMany(AccountLink::class);
+    }
+
+    /** BR-36: Menunggu (belum membuat kata sandi), Aktif, atau Nonaktif. */
+    public function statusAkun(): string
+    {
+        return match (true) {
+            ! $this->aktif => 'nonaktif',
+            $this->password === null => 'menunggu',
+            default => 'aktif',
+        };
+    }
+
+    public function scopeStaf(Builder $q): Builder
+    {
+        return $q->whereIn('peran', self::STAF);
     }
 
     public function kanalAktif(string $kanal): bool
@@ -99,7 +158,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function getAppAuthenticationHolderName(): string
     {
-        return $this->email;
+        return (string) $this->email;
     }
 
     public function getAppAuthenticationRecoveryCodes(): ?array

@@ -27,17 +27,18 @@ final class RetentionService
         $dihapus = 0;
         Tenant::query()->whereNotNull('simpan_sampai')->whereDate('simpan_sampai', '<=', $hariIni->toDateString())
             ->whereDoesntHave('activeOccupancy')
-            ->where(fn ($q) => $q->whereNotNull('nik_hash')->orWhereHas('documents', fn ($d) => $d->where('status', '!=', 'dihapus')))
+            ->where(fn ($q) => $q->whereNotNull('nik_hash')->orWhereHas('vehicles')->orWhereHas('akun')->orWhereHas('documents', fn ($d) => $d->where('status', '!=', 'dihapus')))
             ->each(function (Tenant $t) use (&$dihapus) {
                 $this->hapusDokumenIdentitas($t, 'Masa simpan habis');
                 $dihapus++;
             });
 
-        $peringatan = Tenant::query()->whereDate('simpan_sampai', $hariIni->addDays(30)->toDateString())->whereDoesntHave('activeOccupancy')->get();
+        $hariPeringatan = ParameterService::ambil(ParameterService::PERINGATAN_HAPUS);
+        $peringatan = Tenant::query()->whereDate('simpan_sampai', $hariIni->addDays($hariPeringatan)->toDateString())->whereDoesntHave('activeOccupancy')->get();
         if ($peringatan->isNotEmpty()) {
             $pengurus = User::query()->aktif()->where('peran', User::PENGURUS)->get();
             Notification::send($pengurus, new PemberitahuanSistem(
-                $peringatan->count().' data penghuni akan dihapus dalam 30 hari',
+                $peringatan->count().' data penghuni akan dihapus dalam '.$hariPeringatan.' hari',
                 $peringatan->pluck('nama')->implode(', ').'. Perpanjang dengan alasan bila masih diperlukan.',
                 '/pengurus/pengaturan/privasi',
                 'hapus'
@@ -57,6 +58,9 @@ final class RetentionService
                 }
                 $doc->update(['status' => 'dihapus', 'path' => null]);
             }
+            $tenant->vehicles()->get()->each(fn ($k) => KendaraanService::hapus($k, $oleh));
+            AkunPenghuniService::hapus($tenant, $oleh);
+            $this->bersihkanKendaraan($tenant);
             $tenant->forceFill(['nik' => null, 'no_kk' => null])->save();
             Audit::catat('privasi', 'Dokumen identitas dan NIK dihapus permanen', $tenant, ['kode' => $tenant->kode, 'alasan' => $alasan], $oleh);
         });
@@ -88,6 +92,7 @@ final class RetentionService
             'kontak_darurat' => $tenant->kontak_darurat,
             'persetujuan_at' => $tenant->persetujuan_at?->toDateString(),
             'simpan_sampai' => $tenant->simpan_sampai?->toDateString(),
+            'kendaraan' => $tenant->vehicles()->get(['jenis', 'merek_tipe', 'warna', 'nomor_polisi', 'catatan'])->toArray(),
             'riwayat_hunian' => $tenant->occupancies()->with('unit')->get()->map(fn ($o) => [
                 'kamar' => $o->unit->nomor, 'mulai' => $o->mulai->toDateString(), 'selesai' => $o->selesai?->toDateString(), 'jenis_akhir' => $o->jenis_akhir, 'alasan' => $o->alasan,
             ])->all(),
@@ -122,6 +127,15 @@ final class RetentionService
             $this->bersihkanJejak($tenant);
             Audit::catat('privasi', 'Data pribadi penghuni dihapus permanen', $tenant, ['kode' => $tenant->kode], $oleh);
         });
+    }
+
+    /** Nomor polisi termasuk data pribadi, jadi jejak auditnya ikut dikosongkan. */
+    private function bersihkanKendaraan(Tenant $tenant): void
+    {
+        DB::table('activity_log')->where('log_name', 'kendaraan')
+            ->where(fn ($q) => $q->where(fn ($t) => $t->where('subject_type', 'tenant')->where('subject_id', $tenant->id))
+                ->orWhere(fn ($v) => $v->where('subject_type', 'vehicle')->whereRaw("(attribute_changes->'attributes'->>'tenant_id' = ? OR attribute_changes->'old'->>'tenant_id' = ?)", [(string) $tenant->id, (string) $tenant->id])))
+            ->update(['attribute_changes' => null, 'properties' => null]);
     }
 
     /** Data pribadi yang dihapus permanen juga dihapus dari nilai lama dan baru di jejak audit; kejadiannya tetap tercatat. */

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
-#[Fillable(['kode', 'lease_id', 'periode_mulai', 'periode_selesai', 'cicilan_ke', 'jatuh_tempo', 'jumlah', 'terbayar', 'status', 'alasan_batal'])]
+#[Fillable(['kode', 'lease_id', 'tenant_id', 'periode_mulai', 'periode_selesai', 'cicilan_ke', 'jatuh_tempo', 'jumlah', 'terbayar', 'status', 'alasan_batal'])]
 class Bill extends Model
 {
     use LogsActivity;
@@ -47,6 +47,19 @@ class Bill extends Model
     public function lease(): BelongsTo
     {
         return $this->belongsTo(Lease::class);
+    }
+
+    /** Penanggung jawab tagihan ini. */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    /** Rincian biaya dalam urutan alokasi pembayaran (BR-46). */
+    public function items(): HasMany
+    {
+        return $this->hasMany(BillItem::class)
+            ->orderByRaw("CASE jenis WHEN 'sewa' THEN 1 WHEN 'layanan' THEN 2 WHEN 'biaya_awal' THEN 3 ELSE 4 END")->orderBy('id');
     }
 
     public function payments(): HasMany
@@ -115,7 +128,7 @@ class Bill extends Model
         if ($lease && $lease->siklus === 'tahunan') {
             $label = $this->periode_mulai->year.'/'.$this->periode_selesai->year;
 
-            return $this->cicilan_ke ? $label.', cicilan '.$this->cicilan_ke.'/4' : $label;
+            return $this->cicilan_ke ? $label.', cicilan '.$this->cicilan_ke.'/'.$lease->cicilan_jumlah : $label;
         }
 
         return Format::BULAN_PENDEK[$this->periode_mulai->month].' '.$this->periode_mulai->year;

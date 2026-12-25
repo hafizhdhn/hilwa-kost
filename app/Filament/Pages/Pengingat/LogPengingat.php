@@ -59,7 +59,7 @@ class LogPengingat extends Page implements HasTable
 
     public static function labelJenis(ReminderLog $log): string
     {
-        return $log->jenis === 'telat' ? 'Telat H+'.$log->hari_telat : (JadwalPengingat::LABEL[$log->jenis] ?? $log->jenis);
+        return ($log->jenis === 'telat' ? 'Telat ' : '').JadwalPengingat::label($log->jenis, (int) $log->hari);
     }
 
     public static function waSudah(ReminderLog $log): bool
@@ -137,7 +137,7 @@ class LogPengingat extends Page implements HasTable
             ])
             ->filters([
                 FilterPeriode::make('tanggal', 'Tanggal', '1b'),
-                SelectFilter::make('jenis')->label('Jenis')->options(JadwalPengingat::LABEL),
+                SelectFilter::make('jenis')->label('Jenis')->options(JadwalPengingat::JENIS),
                 SelectFilter::make('properti')->label('Properti')->options(fn () => Property::query()->pluck('nama', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('bill.lease.unit', fn ($u) => $u->where('property_id', $v)))),
                 SelectFilter::make('kanal')->label('Kanal')->options(ReminderLog::KANAL),

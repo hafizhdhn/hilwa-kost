@@ -57,7 +57,7 @@ Route::middleware(['auth', 'peran:pengurus,pemilik'])->group(function () {
 Route::middleware(['auth', 'peran:pengurus'])->group(function () {
     Route::get('/laporan/kustom', [LaporanController::class, 'kustom'])->middleware('throttle:export')->name('laporan.kustom');
     Route::get('/laporan/zip/{token}', [LaporanController::class, 'zipBukti'])->middleware(['signed', 'throttle:export'])->name('laporan.zip');
-    Route::get('/penghuni/{tenant}/ekspor', [LaporanController::class, 'eksporPenghuni'])->middleware('throttle:export')->name('penghuni.ekspor');
+    Route::get('/data-penghuni/{tenant}/ekspor', [LaporanController::class, 'eksporPenghuni'])->middleware('throttle:export')->name('penghuni.ekspor');
     Route::get('/formulir-persetujuan', [LaporanController::class, 'formulir'])->name('formulir.persetujuan');
 });
 

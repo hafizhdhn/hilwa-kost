@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AkunPenghuniService;
 use App\Services\BillingService;
+use App\Services\PopupService;
 use App\Services\ReminderService;
 use App\Services\RetentionService;
 use Carbon\CarbonImmutable;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\Log;
  */
 class CronController extends Controller
 {
-    public function __invoke(Request $request, string $tugas, BillingService $billing, ReminderService $pengingat, RetentionService $retensi): JsonResponse
+    public function __invoke(Request $request, string $tugas, BillingService $billing, ReminderService $pengingat, RetentionService $retensi, AkunPenghuniService $akun, PopupService $popup): JsonResponse
     {
         $rahasia = (string) config('hilwa.cron_secret');
         $token = (string) $request->bearerToken();
@@ -31,7 +33,8 @@ class CronController extends Controller
         $hasil = match ($tugas) {
             'tagihan' => ['tagihan_dibuat' => $billing->buatTagihanBerikutnya($hariIni)],
             // Rincian (nama dan kamar) tidak ikut dikembalikan; cukup jumlahnya.
-            'pengingat' => array_diff_key($pengingat->kirim($hariIni), ['rincian' => true]),
+            'pengingat' => array_diff_key($pengingat->kirim($hariIni), ['rincian' => true])
+                + ['akun_penghuni_nonaktif' => $akun->nonaktifkanYangKeluar($hariIni), 'push_penghuni' => $popup->kirimPush($hariIni)],
             'pembersihan' => $retensi->jalankan($hariIni),
         };
 

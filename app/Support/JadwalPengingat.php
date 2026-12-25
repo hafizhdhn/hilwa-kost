@@ -2,19 +2,25 @@
 
 namespace App\Support;
 
+use App\Services\ParameterService;
 use Carbon\CarbonImmutable;
 
 /**
- * Jadwal pengingat (BR-05, BR-06, BR-07).
+ * Jadwal pengingat (BR-05, BR-06, BR-07). Harinya diatur di Parameter Kost (BR-43).
  */
 final class JadwalPengingat
 {
-    public const LABEL = [
-        'h_1_bulan' => 'H-1 bulan',
-        'h_5' => 'H-5',
-        'h_1' => 'H-1',
-        'telat' => 'Telat',
-    ];
+    public const JENIS = ['sebelum_bulan' => 'H-1 bulan', 'sebelum_hari' => 'Sebelum jatuh tempo', 'telat' => 'Telat'];
+
+    /** Label untuk log: H-5, H-1 bulan, atau H+3. */
+    public static function label(string $jenis, int $hari): string
+    {
+        return match ($jenis) {
+            'sebelum_bulan' => 'H-1 bulan',
+            'sebelum_hari' => 'H-'.$hari,
+            default => 'H+'.$hari,
+        };
+    }
 
     /** H-1 bulan = tanggal yang sama satu bulan sebelumnya; bila tidak ada, hari terakhir bulan itu. */
     public static function hMinusSatuBulan(CarbonImmutable $jatuhTempo): CarbonImmutable
@@ -22,31 +28,34 @@ final class JadwalPengingat
         return $jatuhTempo->startOfDay()->subMonthNoOverflow();
     }
 
+    /** @return list<int|string> */
+    public static function pilihan(string $jenisProperti): array
+    {
+        return ParameterService::ambil($jenisProperti === 'kontrakan' ? ParameterService::PENGINGAT_KONTRAKAN : ParameterService::PENGINGAT_KOST);
+    }
+
     /**
      * Jenis pengingat untuk tanggal tertentu, atau null bila tidak ada pengingat hari itu.
      *
-     * @param  string  $jenisProperti  kost atau kontrakan
-     * @return array{jenis: string, hari_telat: int}|null
+     * @param  list<int|string>  $pilihan  hari sebelum jatuh tempo, "1b" untuk satu bulan sebelumnya
+     * @return array{jenis: string, hari: int}|null
      */
-    public static function untukTanggal(string $jenisProperti, CarbonImmutable $jatuhTempo, CarbonImmutable $hariIni, int $intervalTelat = 3): ?array
+    public static function untukTanggal(array $pilihan, CarbonImmutable $jatuhTempo, CarbonImmutable $hariIni, int $intervalTelat = 3): ?array
     {
         $jt = $jatuhTempo->startOfDay();
         $h = $hariIni->startOfDay();
 
-        if ($jenisProperti === 'kontrakan' && $h->equalTo(self::hMinusSatuBulan($jt))) {
-            return ['jenis' => 'h_1_bulan', 'hari_telat' => 0];
-        }
-        if ($h->equalTo($jt->subDays(5))) {
-            return ['jenis' => 'h_5', 'hari_telat' => 0];
-        }
-        if ($h->equalTo($jt->subDay())) {
-            return ['jenis' => 'h_1', 'hari_telat' => 0];
-        }
         if ($h->greaterThan($jt)) {
             $telat = (int) $jt->diffInDays($h);
-            if ($intervalTelat > 0 && $telat % $intervalTelat === 0) {
-                return ['jenis' => 'telat', 'hari_telat' => $telat];
-            }
+
+            return $intervalTelat > 0 && $telat % $intervalTelat === 0 ? ['jenis' => 'telat', 'hari' => $telat] : null;
+        }
+        $lagi = (int) $h->diffInDays($jt);
+        if (in_array($lagi, $pilihan, true)) {
+            return ['jenis' => 'sebelum_hari', 'hari' => $lagi];
+        }
+        if (in_array(ParameterService::SEBULAN, $pilihan, true) && $h->equalTo(self::hMinusSatuBulan($jt))) {
+            return ['jenis' => 'sebelum_bulan', 'hari' => 1];
         }
 
         return null;
@@ -55,18 +64,13 @@ final class JadwalPengingat
     /**
      * Semua tanggal pengingat sebelum jatuh tempo.
      *
+     * @param  list<int|string>  $pilihan
      * @return list<CarbonImmutable>
      */
-    public static function sebelumJatuhTempo(string $jenisProperti, CarbonImmutable $jatuhTempo): array
+    public static function sebelumJatuhTempo(array $pilihan, CarbonImmutable $jatuhTempo): array
     {
         $jt = $jatuhTempo->startOfDay();
-        $daftar = [];
-        if ($jenisProperti === 'kontrakan') {
-            $daftar[] = self::hMinusSatuBulan($jt);
-        }
-        $daftar[] = $jt->subDays(5);
-        $daftar[] = $jt->subDay();
 
-        return $daftar;
+        return array_map(fn ($p) => $p === ParameterService::SEBULAN ? self::hMinusSatuBulan($jt) : $jt->subDays((int) $p), $pilihan);
     }
 }

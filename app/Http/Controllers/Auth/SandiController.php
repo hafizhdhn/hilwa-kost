@@ -30,7 +30,7 @@ class SandiController extends Controller
     {
         $request->validate(['email' => ['required', 'string', 'email', 'max:190']], [], ['email' => 'email']);
 
-        $user = User::query()->aktif()->whereRaw('lower(email) = ?', [Str::lower($request->string('email'))])->first();
+        $user = User::query()->aktif()->staf()->whereRaw('lower(email) = ?', [Str::lower($request->string('email'))])->first();
         if ($user) {
             // Hasil (terkirim, dibatasi, dll.) sengaja tidak ditampilkan agar email terdaftar tidak bisa ditebak.
             Password::broker()->sendResetLink(['email' => $user->email]);

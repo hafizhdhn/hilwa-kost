@@ -11,14 +11,10 @@ use LogicException;
  * Hunian: riwayat siapa tinggal di mana. BR-20: entri tidak bisa diubah kecuali penutupan (selesai)
  * oleh layanan pindah atau keluar; koreksi dibuat sebagai entri baru.
  */
-#[Fillable(['tenant_id', 'unit_id', 'lease_id', 'mulai', 'selesai', 'jenis_akhir', 'alasan', 'keterangan', 'koreksi_dari_id', 'dibuat_oleh'])]
+#[Fillable(['tenant_id', 'unit_id', 'lease_id', 'mulai', 'selesai', 'jenis_akhir', 'alasan', 'reason_id', 'keterangan', 'koreksi_dari_id', 'dibuat_oleh'])]
 class Occupancy extends Model
 {
     public const UPDATED_AT = null;
-
-    public const ALASAN_PINDAH = ['Minta kamar lebih besar', 'Minta kamar lebih kecil', 'Harga', 'Fasilitas', 'Perbaikan kamar', 'Lainnya'];
-
-    public const ALASAN_KELUAR = ['Selesai kuliah', 'Pindah kerja', 'Pindah kota', 'Menikah', 'Harga', 'Pelanggaran aturan', 'Lainnya'];
 
     protected function casts(): array
     {
@@ -28,7 +24,7 @@ class Occupancy extends Model
     protected static function booted(): void
     {
         static::updating(function (Occupancy $o) {
-            $boleh = ['selesai', 'jenis_akhir', 'alasan', 'keterangan'];
+            $boleh = ['selesai', 'jenis_akhir', 'alasan', 'reason_id', 'keterangan'];
             foreach (array_keys($o->getDirty()) as $kolom) {
                 if (! in_array($kolom, $boleh, true) || $o->getOriginal('selesai') !== null) {
                     throw new LogicException('Riwayat hunian tidak bisa diubah. Buat entri koreksi.');
@@ -51,6 +47,11 @@ class Occupancy extends Model
     public function lease(): BelongsTo
     {
         return $this->belongsTo(Lease::class);
+    }
+
+    public function reason(): BelongsTo
+    {
+        return $this->belongsTo(Reason::class);
     }
 
     public function pembuat(): BelongsTo

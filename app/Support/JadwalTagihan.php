@@ -67,48 +67,49 @@ final class JadwalTagihan
     }
 
     /**
-     * BR-12: 4 cicilan masing-masing 25%, dibulatkan ke rupiah; selisih pembulatan di cicilan ke-4.
+     * BR-12: harga setahun dibagi rata, dibulatkan ke rupiah; selisih pembulatan di cicilan terakhir.
      *
-     * @return array{0:int,1:int,2:int,3:int}
+     * @return list<int>
      */
-    public static function nominalCicilan(int $hargaTahunan): array
+    public static function nominalCicilan(int $hargaTahunan, int $jumlah = 4): array
     {
-        $per = (int) round($hargaTahunan / 4, 0, PHP_ROUND_HALF_UP);
+        $per = (int) round($hargaTahunan / $jumlah, 0, PHP_ROUND_HALF_UP);
+        $hasil = array_fill(0, $jumlah, $per);
+        $hasil[$jumlah - 1] = $hargaTahunan - ($jumlah - 1) * $per;
 
-        return [$per, $per, $per, $hargaTahunan - 3 * $per];
+        return $hasil;
     }
 
     /**
-     * BR-12: jatuh tempo cicilan default +0, +3, +6, +9 bulan dari jatuh tempo tahunan.
+     * BR-12: jatuh tempo tiap cicilan dihitung dari jatuh tempo tahunan dengan jarak tetap.
      *
-     * @return array{0:CarbonImmutable,1:CarbonImmutable,2:CarbonImmutable,3:CarbonImmutable}
+     * @return list<CarbonImmutable>
      */
-    public static function jatuhTempoCicilan(CarbonImmutable $jatuhTempoTahunan): array
+    public static function jatuhTempoCicilan(CarbonImmutable $jatuhTempoTahunan, int $jumlah = 4, int $jarakBulan = 3): array
     {
         $hari = $jatuhTempoTahunan->day;
         $hasil = [];
-        foreach ([0, 3, 6, 9] as $tambah) {
-            $b = CarbonImmutable::create($jatuhTempoTahunan->year, $jatuhTempoTahunan->month, 1, 0, 0, 0, 'Asia/Jakarta')->addMonths($tambah);
+        foreach (range(0, $jumlah - 1) as $i) {
+            $b = CarbonImmutable::create($jatuhTempoTahunan->year, $jatuhTempoTahunan->month, 1, 0, 0, 0, 'Asia/Jakarta')->addMonths($i * $jarakBulan);
             $hasil[] = self::tanggalPatokan($b->year, $b->month, $hari);
         }
 
         return $hasil;
     }
 
-    /**
-     * BR-14: deposit 25 sampai 50% dari harga satu periode.
-     */
+    /** BR-14: nominal deposit dari harga satu periode. */
     public static function deposit(int $hargaPeriode, int $persen): int
     {
         return (int) round($hargaPeriode * $persen / 100, 0, PHP_ROUND_HALF_UP);
     }
 
-    public static function depositDalamBatas(int $hargaPeriode, int $deposit): bool
+    /** BR-14: batas deposit diatur di Parameter Kost; di luar batas hanya memunculkan peringatan. */
+    public static function depositDalamBatas(int $hargaPeriode, int $deposit, int $min = 25, int $maks = 50): bool
     {
         if ($deposit === 0) {
-            return false;
+            return $min === 0;
         }
 
-        return $deposit >= self::deposit($hargaPeriode, 25) && $deposit <= self::deposit($hargaPeriode, 50);
+        return $deposit >= self::deposit($hargaPeriode, $min) && $deposit <= self::deposit($hargaPeriode, $maks);
     }
 }

@@ -36,6 +36,11 @@ class Tenant extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn (Tenant $t) => \App\Services\AkunPenghuniService::sinkronHp($t));
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
@@ -90,6 +95,22 @@ class Tenant extends Model
         return $this->hasMany(TenantDocument::class)->where('status', 'aktif');
     }
 
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class)->orderBy('id');
+    }
+
+    /** Tagihan atas nama penghuni ini; dasar hak lihat Penghuni (BR-38). */
+    public function bills(): HasMany
+    {
+        return $this->hasMany(Bill::class);
+    }
+
+    public function akun(): HasOne
+    {
+        return $this->hasOne(User::class);
+    }
+
     public function leasesAsPenanggungJawab(): HasMany
     {
         return $this->hasMany(Lease::class, 'penanggung_jawab_id');
@@ -115,7 +136,8 @@ class Tenant extends Model
             return $q->where('nik_hash', self::hashNik($kata));
         }
 
-        return $q->where(fn ($w) => $w->where('nama', 'ilike', '%'.$kata.'%')->orWhere('kode', 'ilike', '%'.$kata.'%'));
+        return $q->where(fn ($w) => $w->where('nama', 'ilike', '%'.$kata.'%')->orWhere('kode', 'ilike', '%'.$kata.'%')
+            ->orWhereHas('vehicles', fn ($v) => $v->whereRaw("replace(nomor_polisi, ' ', '') ilike ?", ['%'.str_replace(' ', '', $kata).'%'])));
     }
 
     /** Kontak darurat dalam satu baris, mis. "Ibu Sari (Orang tua) 0813xxxx". */

@@ -3,16 +3,16 @@
 namespace App\Services;
 
 use App\Exceptions\KonflikException;
-use App\Models\Attachment;
 use App\Models\Bill;
 use App\Models\Category;
+use App\Models\Deposit;
 use App\Models\DocumentType;
-use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Lease;
 use App\Models\Occupancy;
 use App\Models\Property;
-use App\Models\Setting;
+use App\Models\Reason;
+use App\Models\Service;
 use App\Models\Tenant;
 use App\Models\TenantDocument;
 use App\Models\Unit;
@@ -35,17 +35,21 @@ final class TenancyService
         private readonly BillingService $billing,
         private readonly FileVault $vault,
         private readonly UploadProcessor $upload,
+        private readonly HargaService $harga,
+        private readonly LayananService $layanan,
+        private readonly DepositService $deposit,
     ) {}
 
     /**
      * @param  array<string, mixed>  $data
+     *                                      ac: null, 'sewa' (sewa AC), atau 'sendiri' (penghuni membawa AC); kendaraan: daftar kendaraan
      * @param  list<array{document_type_id: int, berkas: UploadedFile|string}>  $dokumen
      * @return array{tenant: Tenant, lease: Lease, bills: list<Bill>, gabung: bool}
      */
     public function tambahPenghuni(array $data, array $dokumen, ?User $oleh): array
     {
         $tanggalMasuk = CarbonImmutable::parse($data['tanggal_masuk'])->startOfDay();
-        $unit = Unit::query()->with('property')->findOrFail($data['unit_id']);
+        $unit = Unit::query()->with('property', 'type.riwayatHarga')->findOrFail($data['unit_id']);
         if (! $unit->aktif || $unit->perbaikan) {
             throw ValidationException::withMessages(['unit_id' => 'Kamar ini sedang tidak tersedia.']);
         }
@@ -95,6 +99,7 @@ final class TenancyService
                 $tenant->save();
             }
 
+            KendaraanService::tambah($tenant, $data['kendaraan'] ?? [], $oleh);
             foreach ($berkas as $b) {
                 $this->simpanDokumen($tenant, $b['type'], $b['b'], $oleh);
             }
@@ -103,7 +108,9 @@ final class TenancyService
             $gabung = (bool) $lease;
             $bills = [];
             if (! $lease) {
-                $harga = (int) ($data['harga'] ?? $unit->harga_default);
+                // Harga yang sama dengan harga kamar tidak disimpan sebagai harga khusus, supaya ikut bila harga berubah (BR-44).
+                $bawaan = $unit->hargaPada($tanggalMasuk);
+                $harga = blank($data['harga'] ?? null) ? $bawaan : (int) $data['harga'];
                 if ($harga <= 0) {
                     throw ValidationException::withMessages(['harga' => 'Harga harus lebih dari 0.']);
                 }
@@ -113,17 +120,23 @@ final class TenancyService
                     'unit_id' => $unit->id,
                     'penanggung_jawab_id' => $tenant->id,
                     'siklus' => $siklus,
-                    'harga' => $harga,
+                    'harga_khusus' => $harga === $bawaan ? null : $harga,
+                    'harga_khusus_mulai' => $harga === $bawaan ? null : $tanggalMasuk->toDateString(),
                     'mulai' => $tanggalMasuk->toDateString(),
                     'tanggal_jatuh_tempo' => CarbonImmutable::parse($data['tanggal_jatuh_tempo'] ?? $tanggalMasuk)->toDateString(),
-                    'cara_bayar' => $siklus === 'tahunan' && ($data['cara_bayar'] ?? 'lunas') === 'cicil_25' ? 'cicil_25' : 'lunas',
-                    'deposit_jumlah' => $deposit,
-                    'deposit_persen' => $deposit > 0 ? round($deposit / $harga * 100, 2) : null,
+                    'cara_bayar' => $siklus === 'tahunan' && ($data['cara_bayar'] ?? 'lunas') === 'cicil' ? 'cicil' : 'lunas',
+                    'cicilan_jumlah' => ParameterService::ambil(ParameterService::CICILAN_JUMLAH),
+                    'cicilan_jarak_bulan' => ParameterService::ambil(ParameterService::CICILAN_JARAK),
                     'status' => 'aktif',
                     'catatan' => $data['catatan_sewa'] ?? null,
                 ]);
+                $this->aturAc($lease, $unit, $data['ac'] ?? null, $tanggalMasuk, $oleh);
                 $bills = $this->billing->buatTagihanAwal($lease, $data['tanggal_cicilan'] ?? null);
+                if ($deposit < 0) {
+                    throw ValidationException::withMessages(['deposit_jumlah' => 'Deposit tidak boleh kurang dari 0.']);
+                }
                 if ($deposit > 0) {
+                    Deposit::query()->create(['lease_id' => $lease->id, 'jumlah' => $deposit, 'persen' => min(999.99, round($deposit / $harga * 100, 2)), 'dicatat_oleh' => $oleh?->id]);
                     Income::query()->create([
                         'kode' => KodeGenerator::buat('PM', $tanggalMasuk),
                         'tanggal' => $tanggalMasuk->toDateString(),
@@ -140,7 +153,7 @@ final class TenancyService
                     ]);
                 }
             } elseif (! empty($data['jadikan_penanggung_jawab'])) {
-                $lease->update(['penanggung_jawab_id' => $tenant->id]);
+                $this->setPenanggungJawab($lease, $tenant->id);
             }
 
             Occupancy::query()->create([
@@ -161,6 +174,49 @@ final class TenancyService
 
             return ['tenant' => $tenant, 'lease' => $lease, 'bills' => $bills, 'gabung' => $gabung];
         });
+    }
+
+    /** BR-45 dan BR-48: pilihan AC saat sewa baru dimulai. Kamar yang AC sewaannya sudah terpasang otomatis kena sewa AC. */
+    private function aturAc(Lease $lease, Unit $unit, ?string $ac, CarbonImmutable $mulai, ?User $oleh): void
+    {
+        if ($unit->property->jenis !== Property::KOST) {
+            return;
+        }
+        if (! in_array($ac, [null, '', 'sewa', 'sendiri'], true)) {
+            throw ValidationException::withMessages(['ac' => 'Pilihan AC tidak dikenal.']);
+        }
+        if ($unit->status_ac === 'sewaan' || $ac === 'sewa') {
+            if ($unit->status_ac === 'sewaan' && $ac === 'sendiri') {
+                throw ValidationException::withMessages(['ac' => 'Kamar ini sudah punya AC sewaan. Ubah dulu status AC kamarnya bila penghuni membawa AC sendiri.']);
+            }
+            $this->layanan->pasang($lease, Service::sistem(Service::SEWA_AC), $mulai, $oleh);
+        } elseif ($ac === 'sendiri') {
+            if ($unit->status_ac === 'bawaan') {
+                throw ValidationException::withMessages(['ac' => 'Kamar ini sudah punya AC bawaan kost.']);
+            }
+            $this->harga->terapkanStatusAc($unit, 'penghuni', $oleh);
+        }
+        $lease->unsetRelation('unit');
+    }
+
+    private function setPenanggungJawab(Lease $lease, int $tenantId): void
+    {
+        $lease->update(['penanggung_jawab_id' => $tenantId]);
+        $this->billing->pindahkanTagihan($lease, $tenantId);
+    }
+
+    /** Alasan dari Master Data; "Lainnya" wajib diberi keterangan (FR-75). */
+    private function alasan(array $data, string $jenis): Reason
+    {
+        $alasan = Reason::query()->where('jenis', $jenis)->find($data['reason_id'] ?? 0);
+        if (! $alasan || ! $alasan->aktif) {
+            throw ValidationException::withMessages(['reason_id' => 'Pilih alasan.']);
+        }
+        if ($alasan->sistem && trim((string) ($data['keterangan'] ?? '')) === '') {
+            throw ValidationException::withMessages(['keterangan' => 'Isi keterangan untuk alasan Lainnya.']);
+        }
+
+        return $alasan;
     }
 
     /**
@@ -189,18 +245,19 @@ final class TenancyService
     }
 
     /**
-     * @param  array{unit_id: int, tanggal: string, alasan: string, keterangan?: string|null, harga_baru?: int|null, penanganan: string, pj_pengganti_id?: int|null}  $data
+     * @param  array{unit_id: int, tanggal: string, reason_id: int, keterangan?: string|null, harga_baru?: int|null, penanganan: string, pj_pengganti_id?: int|null}  $data
      */
     public function pindah(Tenant $tenant, array $data, ?User $oleh): Occupancy
     {
         $tanggal = CarbonImmutable::parse($data['tanggal'])->startOfDay();
+        $alasan = $this->alasan($data, Reason::PINDAH);
 
-        return DB::transaction(function () use ($tenant, $data, $tanggal, $oleh) {
+        return DB::transaction(function () use ($tenant, $data, $tanggal, $alasan, $oleh) {
             $occ = Occupancy::query()->where('tenant_id', $tenant->id)->whereNull('selesai')->lockForUpdate()->first();
             if (! $occ) {
                 throw new KonflikException('Penghuni ini tidak sedang tinggal di kamar mana pun.');
             }
-            $tujuan = Unit::query()->with('property')->lockForUpdate()->findOrFail($data['unit_id']);
+            $tujuan = Unit::query()->with('property', 'type.riwayatHarga')->lockForUpdate()->findOrFail($data['unit_id']);
             if ($tujuan->id === $occ->unit_id) {
                 throw ValidationException::withMessages(['unit_id' => 'Kamar tujuan sama dengan kamar asal.']);
             }
@@ -220,14 +277,14 @@ final class TenancyService
             $leaseLama = Lease::query()->lockForUpdate()->findOrFail($occ->lease_id);
             $lainnya = $leaseLama->activeOccupancies()->where('tenant_id', '!=', $tenant->id)->get();
 
-            $occ->update(['selesai' => $tanggal->toDateString(), 'jenis_akhir' => 'pindah', 'alasan' => mb_substr($data['alasan'], 0, 50), 'keterangan' => $data['keterangan'] ?? null]);
+            $occ->update(['selesai' => $tanggal->toDateString(), 'jenis_akhir' => 'pindah', 'alasan' => $alasan->nama, 'reason_id' => $alasan->id, 'keterangan' => $data['keterangan'] ?? null]);
 
-            $depositPindah = 0;
             $patokanBaru = $tanggal;
             if ($lainnya->isEmpty()) {
                 $berjalan = $leaseLama->bills()->where('status', '!=', 'dibatalkan')
                     ->whereDate('periode_mulai', '<=', $tanggal->toDateString())
                     ->whereDate('periode_selesai', '>=', $tanggal->toDateString())->get();
+                $acDisewa = $leaseLama->leaseServices()->aktif()->whereHas('service', fn ($q) => $q->where('kunci_sistem', Service::SEWA_AC))->exists();
                 $this->tutupSewa($leaseLama, $tanggal, 'Penghuni pindah kamar');
                 if ($data['penanganan'] === 'batalkan') {
                     foreach ($berjalan as $b) {
@@ -238,43 +295,59 @@ final class TenancyService
                 } elseif ($berjalan->isNotEmpty()) {
                     $patokanBaru = $berjalan->max('periode_selesai')->addDay();
                 }
-                $depositPindah = $leaseLama->deposit_jumlah;
-                if ($depositPindah > 0) {
-                    $leaseLama->update(['deposit_jumlah' => 0, 'catatan' => trim(($leaseLama->catatan ?? '').' Deposit '.\App\Support\Format::rupiah($depositPindah).' dipindah ke sewa kamar '.$tujuan->nomor.'.')]);
-                }
             } elseif ($leaseLama->penanggung_jawab_id === $tenant->id) {
                 $pengganti = (int) ($data['pj_pengganti_id'] ?? 0);
                 if (! $lainnya->contains('tenant_id', $pengganti)) {
                     throw ValidationException::withMessages(['pj_pengganti_id' => 'Pilih penanggung jawab pengganti untuk kamar asal.']);
                 }
-                $leaseLama->update(['penanggung_jawab_id' => $pengganti]);
+                $this->setPenanggungJawab($leaseLama, $pengganti);
             }
 
             $leaseBaru = Lease::query()->where('unit_id', $tujuan->id)->where('status', 'aktif')->lockForUpdate()->first();
-            if ($leaseBaru) {
-                if ($depositPindah > 0) {
-                    $leaseBaru->increment('deposit_jumlah', $depositPindah);
+            $sewaBaru = ! $leaseBaru;
+            if ($sewaBaru) {
+                $bawaan = $tujuan->hargaPada($tanggal);
+                $harga = (int) ($data['harga_baru'] ?? 0) ?: $bawaan;
+                if ($harga < 0) {
+                    throw ValidationException::withMessages(['harga_baru' => 'Harga harus lebih dari 0.']);
                 }
-            } else {
-                $harga = (int) ($data['harga_baru'] ?? 0) ?: $tujuan->harga_default;
                 $leaseBaru = Lease::query()->create([
                     'unit_id' => $tujuan->id,
                     'penanggung_jawab_id' => $tenant->id,
                     'siklus' => $tujuan->property->siklus(),
-                    'harga' => $harga,
+                    'harga_khusus' => $harga === $bawaan ? null : $harga,
+                    'harga_khusus_mulai' => $harga === $bawaan ? null : $tanggal->toDateString(),
                     'mulai' => $tanggal->toDateString(),
                     'tanggal_jatuh_tempo' => $patokanBaru->toDateString(),
                     'cara_bayar' => 'lunas',
-                    'deposit_jumlah' => $depositPindah,
-                    'deposit_persen' => $depositPindah > 0 ? round($depositPindah / $harga * 100, 2) : null,
+                    'cicilan_jumlah' => ParameterService::ambil(ParameterService::CICILAN_JUMLAH),
+                    'cicilan_jarak_bulan' => ParameterService::ambil(ParameterService::CICILAN_JARAK),
                     'status' => 'aktif',
                     'catatan' => 'Pindah dari kamar '.$occ->unit->nomor,
                 ]);
+            }
+            // Deposit sewa ikut penghuni ke kamar baru bila sewa lamanya selesai.
+            if ($lainnya->isEmpty()) {
+                $leaseLama->deposits()->whereNull('lease_service_id')->whereNull('dikembalikan')->get()->each->update(['lease_id' => $leaseBaru->id]);
+            }
+            if ($sewaBaru) {
+                $acIkut = $lainnya->isEmpty() && $acDisewa && $this->layanan->pindahkanAc($leaseLama, $leaseBaru, $oleh);
+                $tujuan->refresh();
+                if (! $acIkut && $tujuan->status_ac === 'sewaan') {
+                    $this->layanan->pasang($leaseBaru, Service::sistem(Service::SEWA_AC), $tanggal, $oleh);
+                }
+                if ($lainnya->isEmpty() && $occ->unit->status_ac === 'penghuni' && $tujuan->property->jenis === Property::KOST && $tujuan->status_ac === 'tanpa') {
+                    $this->harga->terapkanStatusAc($tujuan, 'penghuni', $oleh);
+                }
+                $leaseBaru->unsetRelation('unit');
                 if ($patokanBaru->equalTo($tanggal)) {
                     $this->billing->buatTagihanAwal($leaseBaru);
                 } else {
                     $this->billing->lengkapiTagihan($leaseBaru, CarbonImmutable::today('Asia/Jakarta'));
                 }
+            }
+            if ($lainnya->isEmpty()) {
+                $this->kembalikanStatusAc($occ->unit_id, $oleh);
             }
 
             $baru = Occupancy::query()->create([
@@ -286,23 +359,24 @@ final class TenancyService
                 'keterangan' => $data['keterangan'] ?? null,
                 'dibuat_oleh' => $oleh?->id,
             ]);
-            Audit::catat('penghuni', 'Penghuni pindah kamar', $tenant, ['dari' => $occ->unit->nomor, 'ke' => $tujuan->nomor, 'tanggal' => $tanggal->toDateString(), 'alasan' => $data['alasan'], 'penanganan' => $data['penanganan']], $oleh);
+            Audit::catat('penghuni', 'Penghuni pindah kamar', $tenant, ['dari' => $occ->unit->nomor, 'ke' => $tujuan->nomor, 'tanggal' => $tanggal->toDateString(), 'alasan' => $alasan->nama, 'penanganan' => $data['penanganan']], $oleh);
 
             return $baru;
         });
     }
 
     /**
-     * @param  array{tanggal: string, alasan: string, keterangan?: string|null, deposit_dikembalikan?: int|null, deposit_potongan?: int|null, alasan_potongan?: string|null, metode?: string|null, pj_pengganti_id?: int|null}  $data
+     * @param  array{tanggal: string, reason_id: int, keterangan?: string|null, deposit?: array<int, array{potongan?: int, dikembalikan?: int, alasan_potongan?: string|null}>, metode?: string|null, tanggal_deposit?: string|null, pj_pengganti_id?: int|null}  $data
+     *                                 deposit: hanya deposit yang dicentang sudah dikembalikan, dengan kunci id deposit
      * @param  list<UploadedFile|string>  $bukti
      * @return array{tagihan_dibatalkan: int, tunggakan: int, deposit_dikembalikan: int}
      */
     public function keluar(Tenant $tenant, array $data, array $bukti, ?User $oleh): array
     {
         $tanggal = CarbonImmutable::parse($data['tanggal'])->startOfDay();
-        $buktiDiproses = array_map(fn ($b) => $this->upload->proses($b, 'bukti'), $bukti);
+        $alasan = $this->alasan($data, Reason::KELUAR);
 
-        return DB::transaction(function () use ($tenant, $data, $tanggal, $oleh, $buktiDiproses) {
+        return DB::transaction(function () use ($tenant, $data, $tanggal, $alasan, $oleh, $bukti) {
             $occ = Occupancy::query()->where('tenant_id', $tenant->id)->whereNull('selesai')->lockForUpdate()->first();
             if (! $occ) {
                 throw new KonflikException('Penghuni ini sudah tidak tinggal di kamar mana pun.');
@@ -313,8 +387,8 @@ final class TenancyService
             $lease = Lease::query()->with('unit')->lockForUpdate()->findOrFail($occ->lease_id);
             $lainnya = $lease->activeOccupancies()->where('tenant_id', '!=', $tenant->id)->get();
 
-            $occ->update(['selesai' => $tanggal->toDateString(), 'jenis_akhir' => 'keluar', 'alasan' => mb_substr($data['alasan'], 0, 50), 'keterangan' => $data['keterangan'] ?? null]);
-            $tahun = (int) Setting::ambil('masa_simpan_tahun', 2);
+            $occ->update(['selesai' => $tanggal->toDateString(), 'jenis_akhir' => 'keluar', 'alasan' => $alasan->nama, 'reason_id' => $alasan->id, 'keterangan' => $data['keterangan'] ?? null]);
+            $tahun = ParameterService::ambil(ParameterService::MASA_SIMPAN);
             $tenant->update(['simpan_sampai' => $tanggal->addYears($tahun)->toDateString()]);
 
             $dibatalkan = 0;
@@ -325,52 +399,26 @@ final class TenancyService
                     if (! $lainnya->contains('tenant_id', $pengganti)) {
                         throw ValidationException::withMessages(['pj_pengganti_id' => 'Pilih penanggung jawab pengganti untuk kamar ini.']);
                     }
-                    $lease->update(['penanggung_jawab_id' => $pengganti]);
+                    $this->setPenanggungJawab($lease, $pengganti);
                 }
             } else {
                 $dibatalkan = $this->tutupSewa($lease, $tanggal, 'Penghuni keluar');
-                $deposit = (int) $lease->deposit_jumlah;
-                $potongan = (int) ($data['deposit_potongan'] ?? 0);
-                $dikembalikan = (int) ($data['deposit_dikembalikan'] ?? max(0, $deposit - $potongan));
-                if ($potongan < 0 || $dikembalikan < 0 || $potongan + $dikembalikan > $deposit) {
-                    throw ValidationException::withMessages(['deposit_dikembalikan' => 'Pengembalian dan potongan tidak boleh melebihi deposit '.\App\Support\Format::rupiah($deposit).'.']);
-                }
-                if ($potongan > 0 && trim((string) ($data['alasan_potongan'] ?? '')) === '') {
-                    throw ValidationException::withMessages(['alasan_potongan' => 'Alasan potongan deposit wajib diisi.']);
-                }
-                if ($deposit > 0) {
-                    $lease->update(['deposit_dikembalikan' => $dikembalikan, 'deposit_potongan' => $potongan, 'alasan_potongan' => $data['alasan_potongan'] ?? null]);
-                }
-                if ($dikembalikan > 0) {
-                    $expense = Expense::query()->create([
-                        'kode' => KodeGenerator::buat('PL', $tanggal),
-                        'tanggal' => $tanggal->toDateString(),
-                        'property_id' => $lease->unit->property_id,
-                        'unit_id' => $lease->unit_id,
-                        'lease_id' => $lease->id,
-                        'category_id' => Category::sistem(Category::PENGEMBALIAN_DEPOSIT)->id,
-                        'dibayar_ke' => $tenant->nama,
-                        'metode' => $data['metode'] ?? 'tunai',
-                        'jumlah' => $dikembalikan,
-                        'keterangan' => 'Pengembalian deposit '.$lease->unit->namaLengkap().($potongan > 0 ? ', dipotong '.\App\Support\Format::rupiah($potongan).': '.$data['alasan_potongan'] : ''),
-                        'dicatat_oleh' => $oleh?->id,
-                    ]);
-                    foreach ($buktiDiproses as $b) {
-                        Attachment::query()->create([
-                            'attachable_type' => (new Expense)->getMorphClass(),
-                            'attachable_id' => $expense->id,
-                            'path' => $this->vault->simpan($b['isi'], 'bukti'),
-                            'nama_asli' => $b['nama'],
-                            'mime' => $b['mime'],
-                            'ukuran' => $b['ukuran'],
-                            'uploaded_by' => $oleh?->id,
-                        ]);
+                $lease->refresh();
+                $this->kembalikanStatusAc($lease->unit_id, $oleh);
+                foreach ($data['deposit'] ?? [] as $id => $d) {
+                    $deposit = $lease->deposits()->find($id);
+                    if (! $deposit) {
+                        throw ValidationException::withMessages(['deposit' => 'Deposit tidak ditemukan di sewa ini.']);
                     }
+                    $dikembalikan += $this->deposit->kembalikan($deposit, $d + [
+                        'tanggal' => $data['tanggal_deposit'] ?? min($tanggal, CarbonImmutable::today('Asia/Jakarta'))->toDateString(),
+                        'metode' => $data['metode'] ?? 'tunai',
+                    ], $bukti, $oleh)->dikembalikan;
                 }
             }
 
             $tunggakan = (int) $lease->bills()->whereIn('status', Bill::BELUM_LUNAS)->get()->sum(fn (Bill $b) => $b->sisa());
-            Audit::catat('penghuni', 'Penghuni keluar', $tenant, ['kamar' => $lease->unit->nomor, 'tanggal' => $tanggal->toDateString(), 'alasan' => $data['alasan'], 'tagihan_dibatalkan' => $dibatalkan, 'deposit_dikembalikan' => $dikembalikan], $oleh);
+            Audit::catat('penghuni', 'Penghuni keluar', $tenant, ['kamar' => $lease->unit->nomor, 'tanggal' => $tanggal->toDateString(), 'alasan' => $alasan->nama, 'tagihan_dibatalkan' => $dibatalkan, 'deposit_dikembalikan' => $dikembalikan], $oleh);
 
             return ['tagihan_dibatalkan' => $dibatalkan, 'tunggakan' => $tunggakan, 'deposit_dikembalikan' => $dikembalikan];
         });
@@ -380,6 +428,7 @@ final class TenancyService
     private function tutupSewa(Lease $lease, CarbonImmutable $tanggal, string $alasan): int
     {
         $lease->update(['selesai' => $tanggal->toDateString(), 'status' => 'selesai']);
+        $this->layanan->tutup($lease, $tanggal);
         $batal = 0;
         foreach ($lease->bills()->whereDate('periode_mulai', '>', $tanggal->toDateString())->whereIn('status', Bill::BELUM_LUNAS)->get() as $b) {
             if ($b->terbayar === 0) {
@@ -391,12 +440,21 @@ final class TenancyService
         return $batal;
     }
 
+    /** BR-48: AC yang dibawa penghuni ikut pergi bersamanya, jadi kamar kembali Tanpa AC. AC sewaan tetap terpasang. */
+    private function kembalikanStatusAc(int $unitId, ?User $oleh): void
+    {
+        $unit = Unit::query()->whereKey($unitId)->lockForUpdate()->firstOrFail();
+        if ($unit->status_ac === 'penghuni') {
+            $this->harga->terapkanStatusAc($unit, 'tanpa', $oleh);
+        }
+    }
+
     public function gantiPenanggungJawab(Lease $lease, Tenant $tenant, ?User $oleh): void
     {
         if (! $lease->activeOccupancies()->where('tenant_id', $tenant->id)->exists()) {
             throw ValidationException::withMessages(['penanggung_jawab_id' => 'Penanggung jawab harus penghuni aktif kamar ini.']);
         }
-        $lease->update(['penanggung_jawab_id' => $tenant->id]);
+        DB::transaction(fn () => $this->setPenanggungJawab($lease, $tenant->id));
         Audit::catat('sewa', 'Penanggung jawab diganti', $lease, ['penghuni' => $tenant->kode], $oleh);
     }
 

@@ -8,11 +8,14 @@ use App\Models\DocumentType;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Property;
+use App\Models\Reason;
 use App\Models\Tenant;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\AkunPenghuniService;
 use App\Services\BillingService;
 use App\Services\FileVault;
+use App\Services\KendaraanService;
 use App\Services\KodeGenerator;
 use App\Services\PaymentService;
 use App\Services\ReminderService;
@@ -72,14 +75,23 @@ class DemoSeeder extends Seeder
             if (str_contains($kerja, 'Mahasiswa')) {
                 $dok[] = ['document_type_id' => $ktm, 'berkas' => $this->gambarContoh('KTM', $nama)];
             }
-            $hasil = $tenancy->tambahPenghuni($this->dataPenghuni($nama, $jk, $kerja, $kamar, $masuk) + ['deposit_jumlah' => 625_000], $dok, $pengurus);
+            $hasil = $tenancy->tambahPenghuni($this->dataPenghuni($nama, $jk, $kerja, $kamar, $masuk) + ['deposit_jumlah' => 650_000], $dok, $pengurus);
             $billing->lengkapiTagihan($hasil['lease'], $this->hariIni);
             $this->lunasi($bayar, $hasil['lease']->id, $belum ? $jt : $this->hariIni->addYears(5), $pengurus);
             if ($sebagian) {
                 $bill = Bill::query()->where('lease_id', $hasil['lease']->id)->whereIn('status', Bill::BELUM_LUNAS)->orderBy('jatuh_tempo')->first();
-                $bayar->catat($bill, (int) ($bill->jumlah - 550_000), $this->hariIni->subDays(2), 'transfer', 'Dibayar sebagian dulu', [$this->gambarContoh('BUKTI TRANSFER', $nama)], $pengurus);
+                $bayar->catat($bill, $bill->jumlah - 550_000, $this->hariIni->subDays(2), 'transfer', 'Dibayar sebagian dulu', [$this->gambarContoh('BUKTI TRANSFER', $nama)], $pengurus);
             }
         }
+
+        // Contoh kendaraan, nomor token, dan akun penghuni.
+        $siti = Tenant::query()->where('nama', 'Siti Rahmawati')->first();
+        KendaraanService::tambah($siti, [
+            ['jenis' => 'motor', 'merek_tipe' => 'Honda Beat', 'warna' => 'Hitam', 'nomor_polisi' => 'B 1234 XYZ'],
+            ['jenis' => 'sepeda', 'merek_tipe' => 'Polygon', 'warna' => 'Merah'],
+        ], $pengurus);
+        Unit::query()->where('nomor', 'A1')->first()->update(['nomor_token_listrik' => '14012345678']);
+        app(AkunPenghuniService::class)->buat($siti, $pengurus);
 
         // Penghuni bersama di kamar A2 (kapasitas 2): kamar menjadi penuh.
         $a2 = Unit::query()->where('nomor', 'A2')->first();
@@ -90,7 +102,7 @@ class DemoSeeder extends Seeder
         $tglPindah = $this->hariIni->subMonths(2)->addDays(9);
         $billing->lengkapiTagihan($galih['lease'], $tglPindah);
         $this->lunasi($bayar, $galih['lease']->id, $tglPindah, $pengurus);
-        $tenancy->pindah($galih['tenant'], ['unit_id' => Unit::query()->where('nomor', 'C1')->value('id'), 'tanggal' => $tglPindah->toDateString(), 'alasan' => 'Minta kamar lebih besar', 'keterangan' => 'Pindah ke lantai 3 yang lebih luas', 'harga_baru' => 1_250_000, 'penanganan' => 'pertahankan'], $pengurus);
+        $tenancy->pindah($galih['tenant'], ['unit_id' => Unit::query()->where('nomor', 'C1')->value('id'), 'tanggal' => $tglPindah->toDateString(), 'reason_id' => $this->alasan('pindah', 'Permintaan penghuni'), 'keterangan' => 'Pindah ke lantai 3 yang lebih luas', 'penanganan' => 'pertahankan'], $pengurus);
         $leaseC1 = $galih['tenant']->fresh()->activeOccupancy->lease;
         $billing->lengkapiTagihan($leaseC1, $this->hariIni);
         $this->lunasi($bayar, $leaseC1->id, $this->hariIni->addYears(5), $pengurus);
@@ -101,12 +113,12 @@ class DemoSeeder extends Seeder
             $tglKeluar = $this->hariIni->subMonths($keluarBulanLalu)->addDays(3);
             $billing->lengkapiTagihan($h['lease'], $tglKeluar->subDays(36));
             $this->lunasi($bayar, $h['lease']->id, $this->hariIni->addYears(5), $pengurus);
-            $tenancy->keluar($h['tenant'], ['tanggal' => $tglKeluar->toDateString(), 'alasan' => $potong ? 'Pindah kerja' : 'Selesai kuliah', 'keterangan' => 'Kamar sudah dicek, kunci dikembalikan', 'deposit_potongan' => $potong, 'alasan_potongan' => $potong ? 'Ganti kunci lemari yang hilang' : null, 'metode' => 'tunai'], [], $pengurus);
+            $tenancy->keluar($h['tenant'], ['tanggal' => $tglKeluar->toDateString(), 'reason_id' => $this->alasan('keluar', $potong ? 'Pindah kota/kerja' : 'Lulus'), 'keterangan' => 'Kamar sudah dicek, kunci dikembalikan', 'deposit' => [$h['lease']->deposits()->whereNull('lease_service_id')->value('id') => ['potongan' => $potong, 'alasan_potongan' => $potong ? 'Ganti kunci lemari yang hilang' : null]], 'metode' => 'tunai'], [], $pengurus);
         }
 
         // Kontrakan: K1 dicicil 25% (cicilan ke-3 jatuh tempo 28 hari lagi), K2 lunas sekaligus.
         $k1Jt = $this->hariIni->addDays(28)->subMonthsNoOverflow(6);
-        $k1 = $tenancy->tambahPenghuni($this->dataPenghuni('Budi Santoso', 'L', 'Pedagang', 'K1', $k1Jt) + ['cara_bayar' => 'cicil_25', 'deposit_jumlah' => 4_500_000], [['document_type_id' => $ktp, 'berkas' => $this->gambarContoh('KTP', 'Budi Santoso')], ['document_type_id' => $kk, 'berkas' => $this->gambarContoh('KK', 'Budi Santoso')]], $pengurus);
+        $k1 = $tenancy->tambahPenghuni($this->dataPenghuni('Budi Santoso', 'L', 'Pedagang', 'K1', $k1Jt) + ['cara_bayar' => 'cicil', 'deposit_jumlah' => 4_500_000], [['document_type_id' => $ktp, 'berkas' => $this->gambarContoh('KTP', 'Budi Santoso')], ['document_type_id' => $kk, 'berkas' => $this->gambarContoh('KK', 'Budi Santoso')]], $pengurus);
         $this->lunasi($bayar, $k1['lease']->id, $this->hariIni, $pengurus);
         $tenancy->tambahPenghuni($this->dataPenghuni('Sri Wahyuni', 'P', 'Ibu rumah tangga', 'K1', $k1Jt), [['document_type_id' => $ktp, 'berkas' => $this->gambarContoh('KTP', 'Sri Wahyuni')]], $pengurus);
 
@@ -148,6 +160,11 @@ class DemoSeeder extends Seeder
             'metode_deposit' => 'tunai',
             'catatan' => 'Data contoh (fiktif)',
         ];
+    }
+
+    private function alasan(string $jenis, string $nama): int
+    {
+        return (int) Reason::query()->where('jenis', $jenis)->where('nama', $nama)->value('id');
     }
 
     /** Lunasi semua tagihan sewa yang jatuh tempo sebelum $sebelum. */

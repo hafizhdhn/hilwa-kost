@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Bill;
+use App\Models\Deposit;
 use App\Models\Expense;
 use App\Models\Income;
 use App\Models\Property;
@@ -94,16 +95,20 @@ final class DashboardService
         $tanpaKtp = Tenant::query()->aktif()->whereDoesntHave('activeDocuments', fn ($q) => $q->whereHas('type', fn ($t) => $t->where('wajib', true)))->count();
         $lebihKapasitas = Unit::query()->aktif()->withCount('activeOccupancies')->get()->filter(fn (Unit $u) => $u->active_occupancies_count > $u->kapasitas)->count();
         $pengingatGagal = ReminderLog::query()->where('status', 'gagal')->whereDate('tanggal', '>=', $hari->subDays(7)->toDateString())->count();
+        $hariHapus = ParameterService::ambil(ParameterService::PERINGATAN_HAPUS);
         $akanDihapus = Tenant::query()->whereDoesntHave('activeOccupancy')->whereNotNull('simpan_sampai')
-            ->whereBetween('simpan_sampai', [$hari->toDateString(), $hari->addDays(30)->toDateString()])->count();
+            ->whereBetween('simpan_sampai', [$hari->toDateString(), $hari->addDays($hariHapus)->toDateString()])->count();
+
+        $depositBelumKembali = Deposit::query()->belumKembali()->count();
 
         return array_values(array_filter([
+            ['judul' => 'Deposit belum dikembalikan', 'jumlah' => $depositBelumKembali, 'url' => '/pengurus/riwayat-penghuni?filters[deposit][value]=belum_kembali', 'warna' => 'warning'],
             ['judul' => 'Pengeluaran tanpa bukti bulan ini', 'jumlah' => $pengeluaranTanpaBukti, 'url' => '/pengurus/pengeluaran?filters[bukti][value]=0', 'warna' => 'warning'],
             ['judul' => 'Pemasukan non-tunai tanpa bukti', 'jumlah' => $pemasukanTanpaBukti, 'url' => '/pengurus/pemasukan?filters[bukti][value]=0', 'warna' => 'warning'],
             ['judul' => 'Penghuni belum ada KTP', 'jumlah' => $tanpaKtp, 'url' => '/pengurus/penghuni?filters[dokumen][value]=0', 'warna' => 'danger'],
             ['judul' => 'Kamar melebihi kapasitas', 'jumlah' => $lebihKapasitas, 'url' => '/pengurus/kamar', 'warna' => 'warning'],
             ['judul' => 'Pengingat gagal 7 hari terakhir', 'jumlah' => $pengingatGagal, 'url' => '/pengurus/pengingat?filters[status][value]=gagal', 'warna' => 'danger'],
-            ['judul' => 'Data penghuni akan dihapus 30 hari lagi', 'jumlah' => $akanDihapus, 'url' => '/pengurus/pengaturan/privasi', 'warna' => 'gray'],
+            ['judul' => 'Data penghuni akan dihapus '.$hariHapus.' hari lagi', 'jumlah' => $akanDihapus, 'url' => '/pengurus/pengaturan/privasi', 'warna' => 'gray'],
         ], fn ($i) => $i['jumlah'] > 0));
     }
 

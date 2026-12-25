@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 final class Audit
 {
     /** Kolom yang selalu disamarkan di jejak audit. */
-    public const SAMARKAN = ['nik', 'no_kk', 'no_hp', 'alamat_asal', 'kontak_darurat', 'password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'nik_hash'];
+    public const SAMARKAN = ['nik', 'no_kk', 'no_hp', 'alamat_asal', 'kontak_darurat', 'password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'nik_hash', 'no_hp_hash', 'token_hash'];
 
     public static function catat(string $logName, string $deskripsi, ?Model $subjek = null, array $properti = [], ?Model $pelaku = null): void
     {

@@ -5,13 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
-#[Fillable(['kode', 'tanggal', 'property_id', 'unit_id', 'tenant_id', 'lease_id', 'category_id', 'sumber', 'metode', 'jumlah', 'keterangan', 'dicatat_oleh'])]
+#[Fillable(['kode', 'tanggal', 'property_id', 'unit_id', 'tenant_id', 'lease_id', 'payment_id', 'category_id', 'sumber', 'metode', 'jumlah', 'keterangan', 'dicatat_oleh'])]
 class Income extends Model
 {
     use LogsActivity, SoftDeletes;
@@ -53,9 +52,9 @@ class Income extends Model
         return $this->belongsTo(Category::class);
     }
 
-    public function payment(): HasOne
+    public function payment(): BelongsTo
     {
-        return $this->hasOne(Payment::class);
+        return $this->belongsTo(Payment::class);
     }
 
     public function attachments(): MorphMany
